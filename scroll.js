@@ -43,5 +43,5 @@
     event.preventDefault();
     history.pushState(null, "", url.hash);
     scrollToEl(el);
-  });
+  }, true);
 })();

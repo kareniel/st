@@ -8,6 +8,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "site"
+# Later parts stay listed here; only a page that exists is linked.
+PARTS = [
+    ("Ia", "Dieu", None),
+    ("Ia-IIae", "La morale en général", None),
+    ("IIa-IIae", "La morale en particulier", "iia-iiae.html"),
+    ("IIIa", "Le Christ", None),
+    ("Supplément", "Les sacrements et les fins dernières", None),
+]
+TOC_PAGE = "iia-iiae.html"
 
 
 def clean_word(markup):
@@ -248,9 +257,16 @@ def group_toc(parts):
             blocks.append(summary)
             return
         label = re.sub(r"^<p\b[^>]*>|</p>$", "", summary)
-        # These headings have no page of their own; the whole row folds the section.
+        href = re.search(r'href="([^"]+)"', label)
+        intro = ""
+        # The title only folds the list. The section page gets its own link.
+        if href and not href.group(1).startswith("question-"):
+            intro = (
+                f'<p class="toc-intro"><a href="{href.group(1)}">'
+                f'<span class="toc-title">Introduction</span></a></p>\n'
+            )
         label = re.sub(r"</?a\b[^>]*>", "", label)
-        body = "\n".join(children)
+        body = intro + "\n".join(children)
         blocks.append(
             "<details class=\"toc-block\">\n"
             f"<summary>{label}</summary>\n"
@@ -297,6 +313,151 @@ def page_html(title, top, main, toc_html=None, css_href="style.css", js_href="sc
 """
 
 
+def parts_html():
+    items = []
+    for siglum, name, href in PARTS:
+        sig = html.escape(siglum)
+        label = html.escape(name)
+        inner = (
+            f'<span class="part-id">{sig}</span>'
+            f'<span class="part-name">{label}</span>'
+        )
+        if href:
+            items.append(f'<li><a class="part" href="{href}">{inner}</a></li>')
+        else:
+            items.append(f'<li><div class="part">{inner}</div></li>')
+    credits = (
+        '<footer class="credits"><p>'
+        'Texte du projet <a href="http://docteurangelique.free.fr/">Docteur Angélique</a>. '
+        "Traduction d’Aimon-Marie Roguet et des dominicains, Cerf, 1984."
+        "</p></footer>"
+    )
+    return (
+        "<h1>Somme théologique</h1>\n<ul class=\"parts\">\n"
+        + "\n".join(items)
+        + "\n</ul>\n"
+        + credits
+    )
+
+
+def format_section(body):
+    """Turn outline paragraphs into lists. The wording stays as written."""
+    blocks = re.findall(r"<h1\b[^>]*>.*?</h1>|<p\b[^>]*>.*?</p>", body, re.S)
+
+    def tidy(text):
+        return re.sub(r"\s+", " ", text).strip()
+
+    def clean(text):
+        return re.sub(r"\s*;\s*$", "", tidy(text))
+
+    def plan(lead, parts):
+        items = [clean(part) for part in parts if clean(part)]
+        if len(items) >= 2:
+            return tidy(lead), items, False
+        return None
+
+    def explode(paragraph):
+        inner = re.sub(r"^<p\b[^>]*>|</p>$", "", paragraph, flags=re.S)
+        inner = inner.replace("&nbsp;", " ").replace("\xa0", " ").strip()
+        if inner.startswith("-") or re.search(r"\s-\s+", inner):
+            parts = re.split(r"(?:^|(?<=\s))-\s+", inner)
+            if inner.startswith("-"):
+                items = [clean(part) for part in parts if clean(part)]
+                if items:
+                    return "", items, len(items) == 1
+            else:
+                items = [clean(part) for part in parts[1:] if clean(part)]
+                if items and (
+                    len(items) >= 2
+                    or re.match(r"(\d|I{1,3}V?|IV|VI{0,3}|IX|X|l°)", items[0])
+                ):
+                    return tidy(parts[0]), items, False
+        markers = list(re.finditer(r"(?:(?<=:)|(?<=;))\s*\d+\s*°", inner))
+        if len(markers) >= 2:
+            rest = inner[markers[0].start() :]
+            listed = plan(inner[: markers[0].start()], re.split(r";\s*(?=\d+\s*°)", rest))
+            if listed:
+                return listed
+        if inner.count(";") >= 1 and len(re.findall(r"Question", inner, re.I)) >= 2:
+            step = re.match(
+                r"^(.*?[.!?])\s+((?:Et\s+)?(?:[Dd]['’]abord|Ensuite|Puis)\b.*)$",
+                inner,
+                re.S,
+            )
+            if step and ";" in step.group(2):
+                listed = plan(step.group(1), step.group(2).split(";"))
+                if listed:
+                    return listed
+            listed = plan("", inner.split(";"))
+            if listed and all(re.search(r"Question", part, re.I) for part in listed[1]):
+                return listed
+        step = re.match(
+            r"^(.*\b[Dd]['’]abord\b.*?)\.\s+(Ensuite\b.*)$",
+            inner,
+            re.S,
+        )
+        if step:
+            return "", [clean(step.group(1)), clean(step.group(2))], False
+        return None
+
+    pieces = []
+    for block in blocks:
+        if block.startswith("<h1"):
+            pieces.append(("html", block.strip(), False))
+            continue
+        if re.search(r'class="center"', block):
+            inner = re.sub(r"^<p\b[^>]*>|</p>$", "", block, flags=re.S)
+            inner = re.sub(r"</?b>", "", inner)
+            pieces.append(("html", f"<h2>{tidy(inner)}</h2>", False))
+            continue
+        exploded = explode(block)
+        if exploded is None:
+            pieces.append(("html", block.strip(), False))
+            continue
+        lead, items, mergeable = exploded
+        if lead:
+            pieces.append(("html", f"<p>{lead}</p>", False))
+        pieces.append(("items", items, mergeable))
+
+    merged = []
+    for kind, value, mergeable in pieces:
+        if (
+            kind == "items"
+            and mergeable
+            and merged
+            and merged[-1][0] == "items"
+        ):
+            merged[-1][1].extend(value)
+        else:
+            merged.append([kind, value])
+
+    out = []
+    for kind, value in merged:
+        if kind == "html":
+            out.append(value)
+            continue
+        lines = "\n".join(f"<li>{item}</li>" for item in value)
+        out.append(f'<ul class="outline">\n{lines}\n</ul>')
+    return "\n\n".join(out)
+
+
+def section_tables(toc_html):
+    """The questions and articles that belong under each section page."""
+    tables = {}
+    for block in re.findall(r'<details class="toc-block">(.*?)</details>', toc_html, re.S):
+        intro = re.search(r'<p class="toc-intro"><a href="([^"]+)"', block)
+        if not intro:
+            continue
+        body = re.sub(r"<summary>.*?</summary>\s*", "", block, count=1, flags=re.S)
+        body = re.sub(r'<p class="toc-intro">.*?</p>\s*', "", body, count=1, flags=re.S)
+        tables[intro.group(1)] = (
+            '<nav class="toc section-toc">\n<h2>Table</h2>\n'
+            + body.strip()
+            + "\n</nav>"
+        )
+    return tables
+
+
 def question_title(body):
     title_html = re.search(r"<h1\b[^>]*>(.*?)</h1>", body, re.S)
     if not title_html:
@@ -332,9 +493,18 @@ def main():
             anchor_to_page.setdefault(anchor, page)
         questions.append({"page": page, "body": body, "title": question_title(body)})
 
+    sections = []
+    sections_dir = ROOT / "sections"
+    if sections_dir.is_dir():
+        for path in sorted(sections_dir.glob("*.ejs")):
+            body = path.read_text(encoding="utf-8")
+            page = path.with_suffix(".html").name
+            for anchor in name_re.findall(body):
+                anchor_to_page.setdefault(anchor, page)
+            sections.append({"page": page, "body": body, "title": question_title(body)})
+
     real_anchors = set(anchor_to_page)
-    # Treatise headings have no page of their own.
-    # Any other unmapped entry points at the next question.
+    # Unmapped entries point at the next page that does exist.
     toc_hrefs = re.findall(r'href="#(_Toc[^"]+)"', toc_src)
     section_to_page = {}
     pending = []
@@ -355,7 +525,7 @@ def main():
         paragraph = paragraph.replace("<p>", f'<p class="{kind}">', 1)
         if kind != "toc-heading":
             paragraph = split_page_number(paragraph)
-        if kind == "toc-question" or "prologue.html#" in paragraph:
+        if kind in ("toc-question", "toc-section"):
             paragraph = re.sub(r'(href="[^"]+\.html)#[^"]*"', r'\1"', paragraph)
         toc_parts.append(paragraph)
     titles = {}
@@ -363,6 +533,7 @@ def main():
         for anchor, label in article_entries(question["body"]):
             titles.setdefault(anchor, label)
     toc_html = apply_article_titles("\n".join(group_toc(toc_parts)), titles)
+    tables = section_tables(toc_html)
 
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -378,40 +549,47 @@ def main():
     css_href = f"style.css?v={int(style.stat().st_mtime)}"
     js_href = f"scroll.js?v={int(script.stat().st_mtime)}"
 
-    index_top = '<header class="top"><div><span>IIa-IIae</span></div></header>'
+    home_top = '<header class="top"><div></div></header>'
     (OUT / "index.html").write_text(
-        page_html("IIa-IIae — Table", index_top, "", toc_html, css_href, js_href),
+        page_html("Somme théologique", home_top, parts_html(), css_href=css_href, js_href=js_href),
+        encoding="utf-8",
+    )
+    toc_top = '<header class="top"><div><a href="index.html">Somme</a></div></header>'
+    (OUT / TOC_PAGE).write_text(
+        page_html("IIa-IIae", toc_top, "", toc_html, css_href, js_href),
         encoding="utf-8",
     )
 
+    by_page = {}
     if prologue:
-        links = ['<a href="index.html">Table</a>']
-        if questions:
-            links.append(f'<a href="{questions[0]["page"]}">Suivante</a>')
-        top = '<header class="top"><div>' + "".join(links) + "</div></header>"
-        body = prepare(prologue["body"], real_anchors, anchor_to_page, section_to_page)
-        (OUT / prologue["page"]).write_text(
-            page_html(prologue["title"], top, body, css_href=css_href, js_href=js_href),
-            encoding="utf-8",
-        )
+        by_page[prologue["page"]] = prologue
+    for item in sections + questions:
+        by_page[item["page"]] = item
+    reading = []
+    seen = set()
+    for anchor in toc_hrefs:
+        page = anchor_to_page.get(anchor)
+        if page in by_page and page not in seen:
+            seen.add(page)
+            reading.append(by_page[page])
 
-    for index, question in enumerate(questions):
-        links = ['<a href="index.html">Table</a>']
-        if index == 0 and prologue:
-            links.append(f'<a href="{prologue["page"]}">Précédente</a>')
-        elif index > 0:
-            links.append(f'<a href="{questions[index - 1]["page"]}">Précédente</a>')
-        if index + 1 < len(questions):
-            links.append(f'<a href="{questions[index + 1]["page"]}">Suivante</a>')
+    for index, item in enumerate(reading):
+        links = ['<a href="index.html">Somme</a>', f'<a href="{TOC_PAGE}">Table</a>']
+        if index > 0:
+            links.append(f'<a href="{reading[index - 1]["page"]}">Précédente</a>')
+        if index + 1 < len(reading):
+            links.append(f'<a href="{reading[index + 1]["page"]}">Suivante</a>')
         top = '<header class="top"><div>' + "".join(links) + "</div></header>"
-        body = prepare(question["body"], real_anchors, anchor_to_page, section_to_page)
-        (OUT / question["page"]).write_text(
-            page_html(question["title"], top, body, css_href=css_href, js_href=js_href),
+        body = prepare(item["body"], real_anchors, anchor_to_page, section_to_page)
+        if item["page"] in tables:
+            body = format_section(body) + "\n" + tables[item["page"]]
+        (OUT / item["page"]).write_text(
+            page_html(item["title"], top, body, css_href=css_href, js_href=js_href),
             encoding="utf-8",
         )
 
     linked = sum(1 for anchor in toc_hrefs if anchor in real_anchors or anchor in section_to_page)
-    print(f"pages: {len(questions) + 1 + (1 if prologue else 0)}")
+    print(f"pages: {len(reading) + 2}")
     print(f"toc links: {linked}/{len(toc_hrefs)}")
     print(f"Site written to {OUT}")
 
