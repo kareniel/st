@@ -4,10 +4,11 @@
 import html
 import re
 import shutil
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "site"
+OUT = ROOT / "dist"
 # Later parts stay listed here; only a page that exists is linked.
 PARTS = [
     ("Ia", "Dieu", None),
@@ -119,6 +120,59 @@ def strip_word(markup):
     return clean_word(markup)
 
 
+def slugify(text):
+    text = unicodedata.normalize("NFKD", html.unescape(text))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return text or "section"
+
+
+def readable_anchors(markup, page):
+    """Replace Word bookmark ids with names a reader can recognize."""
+    mapping = {}
+    used = set()
+
+    def take(name):
+        base = name
+        number = 2
+        while name in used:
+            name = f"{base}-{number}"
+            number += 1
+        used.add(name)
+        return name
+
+    for tag, inner in re.findall(r"<(h[12])\b[^>]*>(.*?)</\1>", markup, re.S):
+        found = re.search(r'\bname="(_Toc[^"]+)"', inner)
+        if not found:
+            continue
+        text = re.sub(r"<[^>]+>", "", inner)
+        text = re.sub(r"\s+", " ", html.unescape(text.replace("\xa0", " "))).strip()
+        article = re.match(r"Article\s+(\d+|UNIQUE)\b", text, re.I)
+        if article:
+            number = "1" if article.group(1).upper() == "UNIQUE" else str(int(article.group(1)))
+            name = f"article-{number}"
+        elif tag == "h1" and page == "prologue.html":
+            name = "prologue"
+        elif tag == "h1" and page.startswith("question-"):
+            name = "question"
+        elif tag == "h1":
+            name = "introduction"
+        else:
+            name = slugify(text)
+        mapping[found.group(1)] = take(name)
+
+    for old in re.findall(r'name="(_Toc[^"]+)"', markup):
+        mapping.setdefault(old, take("note"))
+    return mapping
+
+
+def rename_anchors(markup, anchor_names):
+    def repl(match):
+        return f'name="{anchor_names.get(match.group(1), match.group(1))}"'
+
+    return re.sub(r'\bname="(_Toc[^"]+)"', repl, markup)
+
+
 def add_anchor_ids(markup):
     def repl(match):
         tag = match.group(0)
@@ -130,11 +184,12 @@ def add_anchor_ids(markup):
     return re.sub(r"<a\b[^>]*>", repl, markup)
 
 
-def rewrite_hrefs(markup, real_anchors, anchor_to_page, section_to_page):
+def rewrite_hrefs(markup, real_anchors, anchor_to_page, section_to_page, anchor_names):
     def repl(match):
         anchor = match.group(1)
         if anchor in real_anchors:
-            return f'href="{anchor_to_page[anchor]}#{anchor}"'
+            name = anchor_names.get(anchor, anchor)
+            return f'href="{anchor_to_page[anchor]}#{name}"'
         page = section_to_page.get(anchor)
         if page:
             return f'href="{page}"'
@@ -198,19 +253,21 @@ def apply_article_titles(toc_html, titles):
         return match.group(1) + strip_article_number(label) + match.group(4)
 
     return re.sub(
-        r'(<a href="[^"]*#([^"]+)"><span class="toc-title">)(.*?)(</span>)',
+        r'(<a href="([^"]+)"><span class="toc-title">)(.*?)(</span>)',
         repl,
         toc_html,
         flags=re.S,
     )
 
 
-def prepare(markup, real_anchors, anchor_to_page, section_to_page):
+def prepare(markup, real_anchors, anchor_to_page, section_to_page, anchor_names):
+    markup = rename_anchors(strip_word(markup), anchor_names)
     markup = rewrite_hrefs(
-        add_anchor_ids(strip_word(markup)),
+        add_anchor_ids(markup),
         real_anchors,
         anchor_to_page,
         section_to_page,
+        anchor_names,
     )
     return link_article_list(markup)
 
@@ -327,10 +384,15 @@ def parts_html():
         else:
             items.append(f'<li><div class="part">{inner}</div></li>')
     credits = (
-        '<footer class="credits"><p>'
-        'Texte du projet <a href="http://docteurangelique.free.fr/">Docteur Angélique</a>. '
-        "Traduction d’Aimon-Marie Roguet et des dominicains, Cerf, 1984."
-        "</p></footer>"
+        '<footer class="credits">'
+        "<p>Ce site a pour but de rendre plus facile l’utilisation du texte par les étudiants en philosophie.</p>"
+        "<p>Le texte est mis à disposition par le projet "
+        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>. "
+        "De la Ia à la IIIa, la traduction est celle d’Aimon-Marie Roguet, "
+        "publiée au Cerf de 1984 à 1986. "
+        "Le Supplément est la traduction des dominicains de la Revue des Jeunes, "
+        "parue dans les années 1930.</p>"
+        "</footer>"
     )
     return (
         "<h1>Somme théologique</h1>\n<ul class=\"parts\">\n"
@@ -503,6 +565,12 @@ def main():
                 anchor_to_page.setdefault(anchor, page)
             sections.append({"page": page, "body": body, "title": question_title(body)})
 
+    anchor_names = {}
+    if prologue:
+        anchor_names.update(readable_anchors(prologue["body"], prologue["page"]))
+    for item in sections + questions:
+        anchor_names.update(readable_anchors(item["body"], item["page"]))
+
     real_anchors = set(anchor_to_page)
     # Unmapped entries point at the next page that does exist.
     toc_hrefs = re.findall(r'href="#(_Toc[^"]+)"', toc_src)
@@ -517,7 +585,7 @@ def main():
         else:
             pending.append(anchor)
 
-    toc_html_src = prepare(toc_src, real_anchors, anchor_to_page, section_to_page)
+    toc_html_src = prepare(toc_src, real_anchors, anchor_to_page, section_to_page, anchor_names)
     toc_parts = []
     for paragraph in re.findall(r"<p\b[^>]*>.*?</p>", toc_html_src, flags=re.S):
         kind = classify_toc(paragraph)
@@ -531,7 +599,8 @@ def main():
     titles = {}
     for question in questions:
         for anchor, label in article_entries(question["body"]):
-            titles.setdefault(anchor, label)
+            name = anchor_names.get(anchor, anchor)
+            titles.setdefault(f'{question["page"]}#{name}', label)
     toc_html = apply_article_titles("\n".join(group_toc(toc_parts)), titles)
     tables = section_tables(toc_html)
 
@@ -580,7 +649,7 @@ def main():
         if index + 1 < len(reading):
             links.append(f'<a href="{reading[index + 1]["page"]}">Suivante</a>')
         top = '<header class="top"><div>' + "".join(links) + "</div></header>"
-        body = prepare(item["body"], real_anchors, anchor_to_page, section_to_page)
+        body = prepare(item["body"], real_anchors, anchor_to_page, section_to_page, anchor_names)
         if item["page"] in tables:
             body = format_section(body) + "\n" + tables[item["page"]]
         (OUT / item["page"]).write_text(

@@ -7,7 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SITE = ROOT / "site"
+SITE = ROOT / "dist"
 
 
 class Handler(SimpleHTTPRequestHandler):
