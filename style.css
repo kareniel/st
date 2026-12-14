@@ -112,6 +112,9 @@ a[href]:visited { color: #80AFC1; }
   padding-top: 0.85rem;
   border-top: 1px solid #292F35;
 }
+.toc-block .toc-block {
+  margin-left: 0.85rem;
+}
 .toc-block > summary {
   display: flex;
   align-items: baseline;

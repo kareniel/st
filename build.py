@@ -299,20 +299,36 @@ def split_page_number(paragraph):
     )
 
 
+def question_number(part):
+    if 'class="toc-question"' not in part:
+        return None
+    match = re.search(r'href="question-(\d+)\.html"', part)
+    return int(match.group(1)) if match else None
+
+
+def section_span(summary):
+    """Questions a heading keeps. The rest stay in the treatise already open."""
+    text = re.sub(r"<[^>]+>", " ", summary)
+    text = unicodedata.normalize("NFKD", html.unescape(text))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = re.sub(r"\s+", " ", text).upper()
+    if "RELIGION" in text:
+        return 100
+    if "VICES CONTRAIRES" in text and "LIBERAL" in text:
+        return 119
+    if "PECHE ORIGINEL" in text:
+        return 165
+    return None
+
+
 def group_toc(parts):
     """Wrap each treatise and the questions under it so it can be collapsed."""
     blocks = []
-    current = None
+    frames = []
 
-    def close():
-        nonlocal current
-        if current is None:
-            return
-        summary, children = current
-        current = None
+    def render(summary, children):
         if not children:
-            blocks.append(summary)
-            return
+            return summary
         label = re.sub(r"^<p\b[^>]*>|</p>$", "", summary)
         href = re.search(r'href="([^"]+)"', label)
         intro = ""
@@ -324,25 +340,46 @@ def group_toc(parts):
             )
         label = re.sub(r"</?a\b[^>]*>", "", label)
         body = intro + "\n".join(children)
-        blocks.append(
+        return (
             "<details class=\"toc-block\">\n"
             f"<summary>{label}</summary>\n"
             f"{body}\n"
             "</details>"
         )
 
+    def close_frame():
+        frame = frames.pop()
+        block = render(frame["summary"], frame["children"])
+        if frames:
+            frames[-1]["children"].append(block)
+        else:
+            blocks.append(block)
+
+    def close_all():
+        while frames:
+            close_frame()
+
     for part in parts:
         if 'class="toc-heading"' in part or 'class="toc-section"' in part:
-            close()
-            if 'class="toc-heading"' in part:
-                blocks.append(part)
+            span = section_span(part) if 'class="toc-section"' in part else None
+            if span is not None and frames:
+                frames.append({"summary": part, "children": [], "span": span})
             else:
-                current = [part, []]
-        elif current is None:
-            blocks.append(part)
+                close_all()
+                if 'class="toc-heading"' in part:
+                    blocks.append(part)
+                else:
+                    frames.append({"summary": part, "children": [], "span": None})
+            continue
+        number = question_number(part)
+        if number is not None:
+            while frames and frames[-1]["span"] is not None and number > frames[-1]["span"]:
+                close_frame()
+        if frames:
+            frames[-1]["children"].append(part)
         else:
-            current[1].append(part)
-    close()
+            blocks.append(part)
+    close_all()
     return blocks
 
 
@@ -503,10 +540,39 @@ def format_section(body):
     return "\n\n".join(out)
 
 
+def section_blocks(toc_html):
+    """Each collapsible block, including one nested inside another."""
+    token = re.compile(r'<details class="toc-block">|</details>')
+    blocks = []
+
+    def walk(html, start):
+        while True:
+            match = token.search(html, start)
+            if not match or not match.group(0).startswith("<details"):
+                return
+            depth = 1
+            cursor = match.end()
+            while depth:
+                nxt = token.search(html, cursor)
+                if not nxt:
+                    return
+                depth += 1 if nxt.group(0).startswith("<details") else -1
+                cursor = nxt.end()
+                if depth == 0:
+                    inner = html[match.end(): nxt.start()]
+                    blocks.append(inner)
+                    walk(inner, 0)
+                    start = nxt.end()
+                    break
+
+    walk(toc_html, 0)
+    return blocks
+
+
 def section_tables(toc_html):
     """The questions and articles that belong under each section page."""
     tables = {}
-    for block in re.findall(r'<details class="toc-block">(.*?)</details>', toc_html, re.S):
+    for block in section_blocks(toc_html):
         intro = re.search(r'<p class="toc-intro"><a href="([^"]+)"', block)
         if not intro:
             continue
