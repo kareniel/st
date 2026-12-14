@@ -306,12 +306,16 @@ def question_number(part):
     return int(match.group(1)) if match else None
 
 
-def section_span(summary):
-    """Questions a heading keeps. The rest stay in the treatise already open."""
+def heading_text(summary):
     text = re.sub(r"<[^>]+>", " ", summary)
     text = unicodedata.normalize("NFKD", html.unescape(text))
     text = "".join(char for char in text if not unicodedata.combining(char))
-    text = re.sub(r"\s+", " ", text).upper()
+    return re.sub(r"\s+", " ", text).strip().upper()
+
+
+def section_span(summary):
+    """Questions a heading keeps. The rest stay in the treatise already open."""
+    text = heading_text(summary)
     if "RELIGION" in text:
         return 100
     if "VICES CONTRAIRES" in text and "LIBERAL" in text:
@@ -319,6 +323,24 @@ def section_span(summary):
     if "PECHE ORIGINEL" in text:
         return 165
     return None
+
+
+def heading_kind(summary):
+    if heading_text(summary) == "LA JUSTICE":
+        return "JUSTICE"
+    return None
+
+
+# The four parts named in the justice treatise. Questions stay in that part,
+# without a further group.
+JUSTICE_GROUPS = {
+    "JUSTICE": (
+        (57, 60, "I. La justice (Questions 57-60)", None),
+        (61, 120, "II. Ses parties (Questions 61-120)", None),
+        (121, 121, "III. Le don qui s’y rattache (Question 121)", None),
+        (122, 122, "IV. Les préceptes qui la concernent (Question 122)", None),
+    ),
+}
 
 
 def group_toc(parts):
@@ -359,22 +381,54 @@ def group_toc(parts):
         while frames:
             close_frame()
 
+    def open_group(number):
+        """Give a question the subcategory the treatise assigns it."""
+        if not frames:
+            return
+        groups = JUSTICE_GROUPS.get(frames[-1]["kind"])
+        if not groups:
+            return
+        for start, end, title, kind in groups:
+            if start <= number <= end:
+                frames.append({
+                    "summary": (
+                        '<p class="toc-section"><span class="toc-title">'
+                        f"{html.escape(title)}</span></p>"
+                    ),
+                    "children": [],
+                    "span": end,
+                    "kind": kind,
+                })
+                return
+
     for part in parts:
         if 'class="toc-heading"' in part or 'class="toc-section"' in part:
             span = section_span(part) if 'class="toc-section"' in part else None
+            frame = {
+                "summary": part,
+                "children": [],
+                "span": span,
+                "kind": heading_kind(part),
+            }
             if span is not None and frames:
-                frames.append({"summary": part, "children": [], "span": span})
+                # Inside justice the four parts stay flat, so a smaller heading
+                # does not open another group.
+                if any(item["kind"] == "JUSTICE" for item in frames):
+                    continue
+                frames.append(frame)
             else:
                 close_all()
                 if 'class="toc-heading"' in part:
                     blocks.append(part)
                 else:
-                    frames.append({"summary": part, "children": [], "span": None})
+                    frame["span"] = None
+                    frames.append(frame)
             continue
         number = question_number(part)
         if number is not None:
             while frames and frames[-1]["span"] is not None and number > frames[-1]["span"]:
                 close_frame()
+            open_group(number)
         if frames:
             frames[-1]["children"].append(part)
         else:
@@ -569,6 +623,25 @@ def section_blocks(toc_html):
     return blocks
 
 
+def ranged_table(toc_html, start, end):
+    """Questions from a flat list, for a section page that no longer folds them."""
+    chosen = []
+    include = False
+    for part in re.findall(r'<p class="toc-(?:question|article)\b.*?</p>', toc_html, re.S):
+        number = question_number(part)
+        if number is not None:
+            include = start <= number <= end
+        if include:
+            chosen.append(part)
+    if not chosen:
+        return None
+    return (
+        '<nav class="toc section-toc">\n<h2>Table</h2>\n'
+        + "\n".join(chosen)
+        + "\n</nav>"
+    )
+
+
 def section_tables(toc_html):
     """The questions and articles that belong under each section page."""
     tables = {}
@@ -669,6 +742,12 @@ def main():
             titles.setdefault(f'{question["page"]}#{name}', label)
     toc_html = apply_article_titles("\n".join(group_toc(toc_parts)), titles)
     tables = section_tables(toc_html)
+    # La religion stays a section page. Its questions sit in the flat list
+    # of the justice treatise, and the page still ends with them.
+    if "la-religion.html" not in tables:
+        religion = ranged_table(toc_html, 81, 100)
+        if religion:
+            tables["la-religion.html"] = religion
 
     if OUT.exists():
         shutil.rmtree(OUT)
