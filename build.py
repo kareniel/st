@@ -8,6 +8,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+ST = ROOT / "st"
 OUT = ROOT / "dist"
 # Later parts stay listed here; only a page that exists is linked.
 PARTS = [
@@ -18,6 +19,26 @@ PARTS = [
     ("Supplément", "Les sacrements et les fins dernières", None),
 ]
 TOC_PAGE = "iia-iiae.html"
+ST_PAGE = "st.html"
+NE_PAGE = "ne.html"
+WORKS = [
+    ("ST", "Somme théologique", ST_PAGE),
+    ("NE", "Commentaire de l’Éthique à Nicomaque", NE_PAGE),
+]
+# Pelletier’s complete translation. Book 6 takes its subject from Dandenault;
+# the Pelletier heading does not name one.
+NE_BOOKS = [
+    ("I", "Le bien et le bonheur", "livre-01.html"),
+    ("II", "La vertu", "livre-02.html"),
+    ("III", "Le volontaire et l’involontaire. La force et la tempérance", "livre-03.html"),
+    ("IV", "Les vertus annexes", "livre-04.html"),
+    ("V", "La justice", "livre-05.html"),
+    ("VI", "Les vertus de l’intelligence", "livre-06.html"),
+    ("VII", "La tempérance et le plaisir", "livre-07.html"),
+    ("VIII", "L’amitié", "livre-08.html"),
+    ("IX", "L’amitié, suite", "livre-09.html"),
+    ("X", "Le plaisir, la vie contemplative, le bonheur", "livre-10.html"),
+]
 
 
 def clean_word(markup):
@@ -461,9 +482,9 @@ def page_html(title, top, main, toc_html=None, css_href="style.css", js_href="sc
 """
 
 
-def parts_html():
+def choice_html(title, entries, credits=""):
     items = []
-    for siglum, name, href in PARTS:
+    for siglum, name, href in entries:
         sig = html.escape(siglum)
         label = html.escape(name)
         inner = (
@@ -474,23 +495,217 @@ def parts_html():
             items.append(f'<li><a class="part" href="{href}">{inner}</a></li>')
         else:
             items.append(f'<li><div class="part">{inner}</div></li>')
-    credits = (
+    return (
+        f"<h1>{html.escape(title)}</h1>\n<ul class=\"parts\">\n"
+        + "\n".join(items)
+        + "\n</ul>\n"
+        + credits
+    )
+
+
+def site_credits():
+    return (
         '<footer class="credits">'
         "<p>Ce site a pour but de rendre plus facile l’utilisation du texte par les étudiants en philosophie.</p>"
         "<p>Le texte est mis à disposition par le projet "
-        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>. "
-        "De la Ia à la IIIa, la traduction est celle d’Aimon-Marie Roguet, "
+        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>.</p>"
+        "</footer>"
+    )
+
+
+def st_credits():
+    return (
+        '<footer class="credits">'
+        "<p>De la Ia à la IIIa, la traduction est celle d’Aimon-Marie Roguet, "
         "publiée au Cerf de 1984 à 1986. "
         "Le Supplément est la traduction des dominicains de la Revue des Jeunes, "
         "parue dans les années 1930.</p>"
         "</footer>"
     )
+
+
+def ne_credits():
     return (
-        "<h1>Somme théologique</h1>\n<ul class=\"parts\">\n"
-        + "\n".join(items)
-        + "\n</ul>\n"
-        + credits
+        '<footer class="credits">'
+        "<p>La traduction est celle du professeur Yvan Pelletier, "
+        "de l’Université Laval, vers 1999.</p>"
+        "</footer>"
     )
+
+
+def toc_label(inner):
+    """Lesson title from a Word contents line, without the printed page number."""
+    text = re.sub(r"<[^>]+>", "", inner)
+    text = html.unescape(text.replace("\xa0", " "))
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"(?:\s|_)*\d+\s*$", "", text)
+    return text.strip(" _")
+
+
+def ne_original_text():
+    matches = sorted((ROOT / "ne").glob("SAINT THOMAS*.html"))
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one commentary source in {ROOT / 'ne'}")
+    return matches[0].read_text(encoding="utf-8")
+
+
+def ne_lesson_entries(source, anchor_to_page):
+    """Lessons in contents order, pointed at the book page that holds each anchor."""
+    cut = source.find('name="_Toc198465459"')
+    toc = source[:cut] if cut != -1 else source
+    entries = []
+    total = 0
+    for kind, inner in re.findall(r'<p class="(MsoToc[12])">(.*?)</p>', toc, re.S):
+        if kind != "MsoToc2":
+            continue
+        href = re.search(r'href="#([^"]+)"', inner)
+        if not href:
+            continue
+        anchor = href.group(1)
+        page = anchor_to_page.get(anchor)
+        label = toc_label(inner)
+        if label.lower().startswith("texte d’aristote"):
+            continue
+        total += 1
+        if page and label:
+            entries.append((page, anchor, label))
+    return entries, total
+
+
+def ne_toc_html(entries):
+    by_page = {}
+    for page, anchor, label in entries:
+        by_page.setdefault(page, []).append((anchor, label))
+    blocks = []
+    for siglum, name, page in NE_BOOKS:
+        items = [
+            f'<p class="toc-intro"><a href="{page}">'
+            f'<span class="toc-title">Livre</span></a></p>'
+        ]
+        for anchor, label in by_page.get(page, []):
+            items.append(
+                f'<p class="toc-article"><a href="{page}#{html.escape(anchor)}">'
+                f'<span class="toc-title">{html.escape(label)}</span></a></p>'
+            )
+        title = html.escape(f"Livre {siglum}. {name}")
+        blocks.append(
+            '<details class="toc-block">\n'
+            f'<summary><span class="toc-title">{title}</span></summary>\n'
+            + "\n".join(items)
+            + "\n</details>"
+        )
+    return "\n".join(blocks)
+
+
+def book_lesson_nav(entries, page):
+    rows = [
+        f'<p class="toc-article"><a href="#{html.escape(anchor)}">'
+        f'<span class="toc-title">{html.escape(label)}</span></a></p>'
+        for owner, anchor, label in entries
+        if owner == page
+    ]
+    if not rows:
+        return ""
+    return (
+        '<nav class="toc section-toc">\n<h2>Table</h2>\n'
+        + "\n".join(rows)
+        + "\n</nav>\n"
+    )
+
+
+def lesson_headings(markup):
+    """A paragraph that only says 'Leçon 3' is the lesson's heading."""
+
+    def repl(match):
+        before = match.group(1)
+        inner = match.group(2)
+        text = re.sub(r"<[^>]+>", "", inner)
+        text = html.unescape(text.replace("\xa0", " "))
+        text = re.sub(r"\s+", " ", text).strip()
+        if not re.fullmatch(r"Leçon\s+\d+", text):
+            return match.group(0)
+        return f"<h2>{before}{inner.strip()}</h2>"
+
+    markup = re.sub(
+        r"((?:<a\b[^>]*>\s*</a>\s*)*)<p\b[^>]*>(.*?)</p>",
+        repl,
+        markup,
+        flags=re.S,
+    )
+    # The Word file left this lesson's title blank. The contents still call it Leçon 15.
+    return re.sub(
+        r'(<a\b[^>]*\bid="_Toc198465477"[^>]*>\s*</a>)',
+        r"<h2>\1Leçon 15</h2>",
+        markup,
+        count=1,
+    )
+
+
+def insert_after_h1(body, block):
+    if not block:
+        return body
+    match = re.search(r"</h1>", body, re.I)
+    if not match:
+        return block + body
+    return body[: match.end()] + "\n" + block + body[match.end() :]
+
+
+def build_ne(css_href, js_href):
+    """One page per book. The contents point at that page and at the lesson anchor."""
+    files = sorted((ROOT / "ne").glob("livre-*.ejs"))
+    if len(files) != len(NE_BOOKS):
+        raise SystemExit(f"Expected {len(NE_BOOKS)} books in {ROOT / 'ne'}, found {len(files)}")
+
+    books = []
+    anchor_to_page = {}
+    for (siglum, name, page), path in zip(NE_BOOKS, files):
+        if path.with_suffix(".html").name != page:
+            raise SystemExit(f"{path.name} does not match {page}")
+        body = add_anchor_ids(clean_word(path.read_text(encoding="utf-8")))
+        if page == "livre-01.html":
+            body = lesson_headings(body)
+        for anchor in re.findall(r'\b(?:id|name)="([^"]+)"', body):
+            anchor_to_page.setdefault(anchor, page)
+        books.append({
+            "page": page,
+            "body": body,
+            "title": f"Livre {siglum}. {name}",
+        })
+
+    entries, total = ne_lesson_entries(ne_original_text(), anchor_to_page)
+    works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
+    main = (
+        "<h1>Commentaire de l’Éthique à Nicomaque</h1>\n"
+        f'<nav class="toc" id="toc">\n{ne_toc_html(entries)}\n</nav>\n'
+        + ne_credits()
+    )
+    (OUT / NE_PAGE).write_text(
+        page_html(
+            "Commentaire de l’Éthique à Nicomaque",
+            works_top,
+            main,
+            css_href=css_href,
+            js_href=js_href,
+        ),
+        encoding="utf-8",
+    )
+
+    for index, book in enumerate(books):
+        links = [
+            '<a href="index.html">Œuvres</a>',
+            f'<a href="{NE_PAGE}">Éthique</a>',
+        ]
+        if index:
+            links.append(f'<a href="{books[index - 1]["page"]}">Précédente</a>')
+        if index + 1 < len(books):
+            links.append(f'<a href="{books[index + 1]["page"]}">Suivante</a>')
+        top = '<header class="top"><div>' + "".join(links) + "</div></header>"
+        body = insert_after_h1(book["body"], book_lesson_nav(entries, book["page"]))
+        (OUT / book["page"]).write_text(
+            page_html(book["title"], top, body, css_href=css_href, js_href=js_href),
+            encoding="utf-8",
+        )
+    return len(entries), total
 
 
 def format_section(body):
@@ -669,17 +884,17 @@ def question_title(body):
 
 
 def main():
-    questions_dir = ROOT / "questions"
+    questions_dir = ST / "questions"
     question_files = sorted(questions_dir.glob("question-*.ejs"))
     if not question_files:
         raise SystemExit(f"No question files in {questions_dir}")
 
-    toc_src = (ROOT / "toc.ejs").read_text(encoding="utf-8")
+    toc_src = (ST / "toc.ejs").read_text(encoding="utf-8")
     name_re = re.compile(r'\bname="(_Toc[^"]+)"')
     anchor_to_page = {}
     questions = []
 
-    prologue_path = ROOT / "prologue.ejs"
+    prologue_path = ST / "prologue.ejs"
     prologue = None
     if prologue_path.is_file():
         body = prologue_path.read_text(encoding="utf-8")
@@ -695,7 +910,7 @@ def main():
         questions.append({"page": page, "body": body, "title": question_title(body)})
 
     sections = []
-    sections_dir = ROOT / "sections"
+    sections_dir = ST / "sections"
     if sections_dir.is_dir():
         for path in sorted(sections_dir.glob("*.ejs")):
             body = path.read_text(encoding="utf-8")
@@ -764,11 +979,34 @@ def main():
     js_href = f"scroll.js?v={int(script.stat().st_mtime)}"
 
     home_top = '<header class="top"><div></div></header>'
+    works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
     (OUT / "index.html").write_text(
-        page_html("Somme théologique", home_top, parts_html(), css_href=css_href, js_href=js_href),
+        page_html(
+            "Saint Thomas d’Aquin",
+            home_top,
+            choice_html("Saint Thomas d’Aquin", WORKS, site_credits()),
+            css_href=css_href,
+            js_href=js_href,
+        ),
         encoding="utf-8",
     )
-    toc_top = '<header class="top"><div><a href="index.html">Somme</a></div></header>'
+    (OUT / ST_PAGE).write_text(
+        page_html(
+            "Somme théologique",
+            works_top,
+            choice_html("Somme théologique", PARTS, st_credits()),
+            css_href=css_href,
+            js_href=js_href,
+        ),
+        encoding="utf-8",
+    )
+    ne_linked, ne_total = build_ne(css_href, js_href)
+    toc_top = (
+        '<header class="top"><div>'
+        '<a href="index.html">Œuvres</a>'
+        f'<a href="{ST_PAGE}">Somme</a>'
+        "</div></header>"
+    )
     (OUT / TOC_PAGE).write_text(
         page_html("IIa-IIae", toc_top, "", toc_html, css_href, js_href),
         encoding="utf-8",
@@ -788,7 +1026,11 @@ def main():
             reading.append(by_page[page])
 
     for index, item in enumerate(reading):
-        links = ['<a href="index.html">Somme</a>', f'<a href="{TOC_PAGE}">Table</a>']
+        links = [
+            '<a href="index.html">Œuvres</a>',
+            f'<a href="{ST_PAGE}">Somme</a>',
+            f'<a href="{TOC_PAGE}">Table</a>',
+        ]
         if index > 0:
             links.append(f'<a href="{reading[index - 1]["page"]}">Précédente</a>')
         if index + 1 < len(reading):
@@ -803,8 +1045,9 @@ def main():
         )
 
     linked = sum(1 for anchor in toc_hrefs if anchor in real_anchors or anchor in section_to_page)
-    print(f"pages: {len(reading) + 2}")
+    print(f"pages: {len(reading) + 4 + len(NE_BOOKS)}")
     print(f"toc links: {linked}/{len(toc_hrefs)}")
+    print(f"ne toc links: {ne_linked}/{ne_total}")
     print(f"Site written to {OUT}")
 
 
