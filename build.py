@@ -13,7 +13,7 @@ OUT = ROOT / "dist"
 # Later parts stay listed here; only a page that exists is linked.
 PARTS = [
     ("Ia", "Dieu", None),
-    ("Ia-IIae", "La morale en général", None),
+    ("Ia-IIae", "La morale en général", "ia-iiae.html"),
     ("IIa-IIae", "La morale en particulier", "iia-iiae.html"),
     ("IIIa", "Le Christ", None),
     ("Supplément", "Les sacrements et les fins dernières", None),
@@ -172,9 +172,9 @@ def readable_anchors(markup, page):
         if article:
             number = "1" if article.group(1).upper() == "UNIQUE" else str(int(article.group(1)))
             name = f"article-{number}"
-        elif tag == "h1" and page == "prologue.html":
+        elif tag == "h1" and page.endswith("prologue.html"):
             name = "prologue"
-        elif tag == "h1" and page.startswith("question-"):
+        elif tag == "h1" and re.search(r"question-\d+\.html$", page):
             name = "question"
         elif tag == "h1":
             name = "introduction"
@@ -323,7 +323,7 @@ def split_page_number(paragraph):
 def question_number(part):
     if 'class="toc-question"' not in part:
         return None
-    match = re.search(r'href="question-(\d+)\.html"', part)
+    match = re.search(r'href="[^"]*question-(\d+)\.html"', part)
     return int(match.group(1)) if match else None
 
 
@@ -364,7 +364,7 @@ JUSTICE_GROUPS = {
 }
 
 
-def group_toc(parts):
+def group_toc(parts, special=False):
     """Wrap each treatise and the questions under it so it can be collapsed."""
     blocks = []
     frames = []
@@ -376,7 +376,7 @@ def group_toc(parts):
         href = re.search(r'href="([^"]+)"', label)
         intro = ""
         # The title only folds the list. The section page gets its own link.
-        if href and not href.group(1).startswith("question-"):
+        if href and not re.search(r"question-\d+\.html", href.group(1)):
             intro = (
                 f'<p class="toc-intro"><a href="{href.group(1)}">'
                 f'<span class="toc-title">Introduction</span></a></p>\n'
@@ -424,12 +424,12 @@ def group_toc(parts):
 
     for part in parts:
         if 'class="toc-heading"' in part or 'class="toc-section"' in part:
-            span = section_span(part) if 'class="toc-section"' in part else None
+            span = section_span(part) if special and 'class="toc-section"' in part else None
             frame = {
                 "summary": part,
                 "children": [],
                 "span": span,
-                "kind": heading_kind(part),
+                "kind": heading_kind(part) if special else None,
             }
             if span is not None and frames:
                 # Inside justice the four parts stay flat, so a smaller heading
@@ -883,38 +883,47 @@ def question_title(body):
     return re.sub(r"\s+", " ", title).strip()
 
 
-def main():
-    questions_dir = ST / "questions"
+def output_name(prefix, filename):
+    return f"{prefix}{filename}"
+
+
+def build_summa_part(source, prefix, toc_page, part_title, css_href, js_href, nest_justice=False):
+    """One contents page, one page per treatise introduction, one page per question."""
+    questions_dir = source / "questions"
     question_files = sorted(questions_dir.glob("question-*.ejs"))
     if not question_files:
         raise SystemExit(f"No question files in {questions_dir}")
 
-    toc_src = (ST / "toc.ejs").read_text(encoding="utf-8")
+    toc_src = (source / "toc.ejs").read_text(encoding="utf-8")
     name_re = re.compile(r'\bname="(_Toc[^"]+)"')
     anchor_to_page = {}
     questions = []
 
-    prologue_path = ST / "prologue.ejs"
+    prologue_path = source / "prologue.ejs"
     prologue = None
     if prologue_path.is_file():
         body = prologue_path.read_text(encoding="utf-8")
-        prologue = {"page": "prologue.html", "body": body, "title": "Prologue"}
+        prologue = {
+            "page": output_name(prefix, "prologue.html"),
+            "body": body,
+            "title": "Prologue",
+        }
         for anchor in name_re.findall(body):
             anchor_to_page.setdefault(anchor, prologue["page"])
 
     for path in question_files:
         body = path.read_text(encoding="utf-8")
-        page = path.with_suffix(".html").name
+        page = output_name(prefix, path.with_suffix(".html").name)
         for anchor in name_re.findall(body):
             anchor_to_page.setdefault(anchor, page)
         questions.append({"page": page, "body": body, "title": question_title(body)})
 
     sections = []
-    sections_dir = ST / "sections"
+    sections_dir = source / "sections"
     if sections_dir.is_dir():
         for path in sorted(sections_dir.glob("*.ejs")):
             body = path.read_text(encoding="utf-8")
-            page = path.with_suffix(".html").name
+            page = output_name(prefix, path.with_suffix(".html").name)
             for anchor in name_re.findall(body):
                 anchor_to_page.setdefault(anchor, page)
             sections.append({"page": page, "body": body, "title": question_title(body)})
@@ -955,15 +964,67 @@ def main():
         for anchor, label in article_entries(question["body"]):
             name = anchor_names.get(anchor, anchor)
             titles.setdefault(f'{question["page"]}#{name}', label)
-    toc_html = apply_article_titles("\n".join(group_toc(toc_parts)), titles)
+    toc_html = apply_article_titles(
+        "\n".join(group_toc(toc_parts, special=nest_justice)),
+        titles,
+    )
     tables = section_tables(toc_html)
     # La religion stays a section page. Its questions sit in the flat list
     # of the justice treatise, and the page still ends with them.
-    if "la-religion.html" not in tables:
+    religion_page = output_name(prefix, "la-religion.html")
+    if nest_justice and religion_page not in tables:
         religion = ranged_table(toc_html, 81, 100)
         if religion:
-            tables["la-religion.html"] = religion
+            tables[religion_page] = religion
 
+    toc_top = (
+        '<header class="top"><div>'
+        '<a href="index.html">Œuvres</a>'
+        f'<a href="{ST_PAGE}">Somme</a>'
+        "</div></header>"
+    )
+    (OUT / toc_page).write_text(
+        page_html(part_title, toc_top, "", toc_html, css_href, js_href),
+        encoding="utf-8",
+    )
+
+    by_page = {}
+    if prologue:
+        by_page[prologue["page"]] = prologue
+    for item in sections + questions:
+        by_page[item["page"]] = item
+    reading = []
+    seen = set()
+    for anchor in toc_hrefs:
+        page = anchor_to_page.get(anchor)
+        if page in by_page and page not in seen:
+            seen.add(page)
+            reading.append(by_page[page])
+
+    for index, item in enumerate(reading):
+        links = [
+            '<a href="index.html">Œuvres</a>',
+            f'<a href="{ST_PAGE}">Somme</a>',
+            f'<a href="{toc_page}">Table</a>',
+        ]
+        if index > 0:
+            links.append(f'<a href="{reading[index - 1]["page"]}">Précédente</a>')
+        if index + 1 < len(reading):
+            links.append(f'<a href="{reading[index + 1]["page"]}">Suivante</a>')
+        top = '<header class="top"><div>' + "".join(links) + "</div></header>"
+        body = prepare(item["body"], real_anchors, anchor_to_page, section_to_page, anchor_names)
+        if item["page"] in tables:
+            body = format_section(body) + "\n" + tables[item["page"]]
+        (OUT / item["page"]).write_text(
+            page_html(item["title"], top, body, css_href=css_href, js_href=js_href),
+            encoding="utf-8",
+        )
+
+    linked = sum(1 for anchor in toc_hrefs if anchor in real_anchors or anchor in section_to_page)
+    return len(reading), linked, len(toc_hrefs)
+
+
+def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir()
@@ -1001,52 +1062,15 @@ def main():
         encoding="utf-8",
     )
     ne_linked, ne_total = build_ne(css_href, js_href)
-    toc_top = (
-        '<header class="top"><div>'
-        '<a href="index.html">Œuvres</a>'
-        f'<a href="{ST_PAGE}">Somme</a>'
-        "</div></header>"
+    iia_pages, iia_linked, iia_total = build_summa_part(
+        ST / "iia-iiae", "iia-iiae-", TOC_PAGE, "IIa-IIae", css_href, js_href, nest_justice=True,
     )
-    (OUT / TOC_PAGE).write_text(
-        page_html("IIa-IIae", toc_top, "", toc_html, css_href, js_href),
-        encoding="utf-8",
+    ia_pages, ia_linked, ia_total = build_summa_part(
+        ST / "ia-iiae", "ia-iiae-", "ia-iiae.html", "Ia-IIae", css_href, js_href,
     )
-
-    by_page = {}
-    if prologue:
-        by_page[prologue["page"]] = prologue
-    for item in sections + questions:
-        by_page[item["page"]] = item
-    reading = []
-    seen = set()
-    for anchor in toc_hrefs:
-        page = anchor_to_page.get(anchor)
-        if page in by_page and page not in seen:
-            seen.add(page)
-            reading.append(by_page[page])
-
-    for index, item in enumerate(reading):
-        links = [
-            '<a href="index.html">Œuvres</a>',
-            f'<a href="{ST_PAGE}">Somme</a>',
-            f'<a href="{TOC_PAGE}">Table</a>',
-        ]
-        if index > 0:
-            links.append(f'<a href="{reading[index - 1]["page"]}">Précédente</a>')
-        if index + 1 < len(reading):
-            links.append(f'<a href="{reading[index + 1]["page"]}">Suivante</a>')
-        top = '<header class="top"><div>' + "".join(links) + "</div></header>"
-        body = prepare(item["body"], real_anchors, anchor_to_page, section_to_page, anchor_names)
-        if item["page"] in tables:
-            body = format_section(body) + "\n" + tables[item["page"]]
-        (OUT / item["page"]).write_text(
-            page_html(item["title"], top, body, css_href=css_href, js_href=js_href),
-            encoding="utf-8",
-        )
-
-    linked = sum(1 for anchor in toc_hrefs if anchor in real_anchors or anchor in section_to_page)
-    print(f"pages: {len(reading) + 4 + len(NE_BOOKS)}")
-    print(f"toc links: {linked}/{len(toc_hrefs)}")
+    print(f"pages: {iia_pages + ia_pages + 5 + len(NE_BOOKS)}")
+    print(f"iia-iiae toc links: {iia_linked}/{iia_total}")
+    print(f"ia-iiae toc links: {ia_linked}/{ia_total}")
     print(f"ne toc links: {ne_linked}/{ne_total}")
     print(f"Site written to {OUT}")
 
