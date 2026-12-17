@@ -209,7 +209,7 @@ a[href]:visited { color: #80AFC1; }
   text-decoration: none;
 }
 .article-list a:hover { color: #80AFC1; }
-h1, h2 { scroll-margin-top: calc(var(--header-h) + 0.35rem); }
+h1, h2, h1 [id], h2 [id] { scroll-margin-top: calc(var(--header-h) + 0.35rem); }
 a.to-top {
   position: fixed;
   right: 1.25rem;
