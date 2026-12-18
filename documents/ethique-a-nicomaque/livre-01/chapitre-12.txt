@@ -1,0 +1,56 @@
+<header class="entete-chapitre" id="livre-01-chapitre-12" data-bekker="1101b-1102a">
+  <p class="numero-chapitre">12 <span class="bekker-plage">(1101b – 1102a)</span></p>
+  <h1>Le bonheur est-il un bien digne d'éloge ou digne d'honneur ?</h1>
+</header>
+
+<p class="paragraphe"><span class="bekker-page">1101b</span> <span class="ligne-bekker">10</span> Ces explications une fois données, examinons si le bonheur appartient à
+la classe des biens dignes d'éloge ou plutôt à celle des biens dignes d'honneur,
+car il est évident que, de toute façon, il ne rentre pas dans les potentialités.  Il
+apparaît bien que ce qui est digne d'éloge est toujours loué par le fait de
+posséder quelque qualité et d'être dans une certaine relation à quelque chose, car
+l'homme juste, l'homme courageux, <span class="ligne-bekker">15</span> et en général l'homme de bien et la vertu
+elle-même sont objet de louanges de notre part en raison des actions et des
+œuvres qui en procèdent, et nous louons aussi l'homme vigoureux, le bon
+coureur, et ainsi de suite, parce qu'ils possèdent une certaine qualité naturelle et
+se trouvent dans une certaine relation avec quelque objet bon ou excellent.  Cela
+résulte encore clairement des louanges que nous donnons aux dieux : il nous
+paraît, en effet, ridicule de rapporter les dieux à nous, <span class="ligne-bekker">20</span> et cela tient à ce que les
+louanges se font par référence à autre chose, ainsi que nous l'avons dit.  Mais si
+la louange s'applique à des choses de ce genre, il est évident que les réalités les
+plus nobles sont objet, non pas de louange, mais de quelque chose de plus grand
+et de meilleur, comme on peut d'ailleurs s'en rendre compte : ce que nous
+faisons, en effet, aussi bien pour les dieux que pour ceux des hommes qui sont
+le plus semblables aux dieux, c'est de proclamer leur béatitude et leur <span class="ligne-bekker">25</span> félicité.
+Nous agissons de même en ce qui concerne les biens proprement dits, car nul ne
+fait l'éloge du bonheur comme il le fait de la justice, mais on proclame sa
+félicité comme étant quelque chose de plus divin et de meilleur encore.</p>
+
+<p class="paragraphe">Et Eudoxe semble avoir eu raison de prendre la défense du plaisir pour lui
+décerner le prix de la plus haute excellence : il pensait, en effet, que si le plaisir,
+tout en étant au nombre des biens, n'est jamais pris pour sujet d'éloge, c'était là
+un signe de sa supériorité sur les choses dont on fait l'éloge, caractère qui
+<span class="ligne-bekker">30</span> appartient aussi à Dieu et au bien, en ce qu'ils servent de référence pour tout
+le reste.  L'éloge [επαινος] s'adresse, en effet, à la vertu (puisque c'est elle qui
+nous rend aptes à accomplir les bonnes actions), tandis que la glorification
+[εγκωμιον]<a href="#fn-15" id="fnref-15" class="renvoi-note"><sup>15</sup></a> porte sur les actes soit du corps soit de l'âme, indifféremment.</p>
+
+<p class="page-imprimee" data-n="37">37</p>
+
+<p class="paragraphe">Mais l'examen détaillé de <span class="ligne-bekker">35</span> ces questions relève sans doute plutôt de ceux qui
+ont fait une étude approfondie des glorifications : pour nous, il résulte
+<span class="bekker-page">1102a</span> clairement de ce que nous avons dit, que le bonheur rentre dans la classe
+des choses dignes d'honneur et parfaites.  Et si telle est sa nature, cela tient
+aussi, semble-t-il, à ce qu'il est un principe, car c'est en vue de lui que tous nous
+accomplissons toutes les autres choses que nous faisons ; et nous posons le
+principe et la cause des biens comme quelque chose digne d'être honoré et de
+divin.</p>
+
+<footer class="notes-bas-de-page">
+  <ol class="notes">
+    <li id="fn-15" value="15">
+      <a href="#fnref-15" class="renvoi-texte" aria-label="Retour au texte">↑</a>
+      R. Bodéüs (Flammarion, 2004) rend plutôt επαινος par louange et εγκωμιον
+      par éloge.  (N.d.É.)
+    </li>
+  </ol>
+</footer>

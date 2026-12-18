@@ -21,9 +21,12 @@ PARTS = [
 TOC_PAGE = "iia-iiae.html"
 ST_PAGE = "st.html"
 NE_PAGE = "ne.html"
+EN_PAGE = "ethique.html"
+EN_ROOT = ROOT / "documents" / "ethique-a-nicomaque"
 WORKS = [
     ("ST", "Somme théologique", ST_PAGE),
     ("NE", "Commentaire de l’Éthique à Nicomaque", NE_PAGE),
+    ("EN", "Éthique à Nicomaque", EN_PAGE),
 ]
 # Pelletier’s complete translation. Book 6 takes its subject from Dandenault;
 # the Pelletier heading does not name one.
@@ -693,7 +696,8 @@ def build_ne(css_href, js_href):
     for index, book in enumerate(books):
         links = [
             '<a href="index.html">Œuvres</a>',
-            f'<a href="{NE_PAGE}">Éthique</a>',
+            f'<a href="{EN_PAGE}">Texte</a>',
+            f'<a href="{NE_PAGE}">Commentaire</a>',
         ]
         if index:
             links.append(f'<a href="{books[index - 1]["page"]}">Précédente</a>')
@@ -706,6 +710,162 @@ def build_ne(css_href, js_href):
             encoding="utf-8",
         )
     return len(entries), total
+
+
+CHAPTER_HEADER_RE = re.compile(
+    r'<header class="entete-chapitre"\s+id="([^"]+)"[^>]*>\s*'
+    r'<p class="numero-chapitre">(\d+)\s*<span class="bekker-plage">\(([^)]*)\)</span></p>\s*'
+    r"<h1>(.*?)</h1>",
+    re.S,
+)
+
+
+def parse_chapter_ejs(markup):
+    match = CHAPTER_HEADER_RE.search(markup)
+    if not match:
+        return None
+    anchor, numero, plage, title = match.groups()
+    title = re.sub(
+        r'<a\b[^>]*\bclass="renvoi-note"[^>]*>.*?</a>',
+        "",
+        title,
+        flags=re.S,
+    )
+    title = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", title))).strip()
+    return {
+        "anchor": anchor,
+        "numero": numero,
+        "plage": plage.strip(),
+        "title": title,
+    }
+
+
+def en_chapter_nav(chapters):
+    rows = [
+        f'<p class="toc-article"><a href="#{html.escape(ch["anchor"])}">'
+        f'<span class="toc-title">Chapitre {html.escape(ch["numero"])}. '
+        f'{html.escape(ch["title"])}</span></a></p>'
+        for ch in chapters
+    ]
+    if not rows:
+        return ""
+    return (
+        '<nav class="toc section-toc">\n<h2>Chapitres</h2>\n'
+        + "\n".join(rows)
+        + "\n</nav>\n"
+    )
+
+
+def en_toc_html(books):
+    blocks = []
+    for book in books:
+        siglum, name, page, chapters = (
+            book["siglum"],
+            book["name"],
+            book["page"],
+            book["chapters"],
+        )
+        items = [
+            f'<p class="toc-intro"><a href="{page}">'
+            f'<span class="toc-title">Livre {html.escape(siglum)}</span></a></p>'
+        ]
+        for ch in chapters:
+            items.append(
+                f'<p class="toc-article"><a href="{page}#{html.escape(ch["anchor"])}">'
+                f'<span class="toc-title">Chapitre {html.escape(ch["numero"])}. '
+                f'{html.escape(ch["title"])}</span></a></p>'
+            )
+        title = html.escape(f"Livre {siglum}. {name}")
+        blocks.append(
+            '<details class="toc-block" open>\n'
+            f'<summary><span class="toc-title">{title}</span></summary>\n'
+            + "\n".join(items)
+            + "\n</details>"
+        )
+    return "\n".join(blocks)
+
+
+def en_credits():
+    return (
+        '<footer class="credits">'
+        "<p>Texte grec établi par I. Bywater. Traduction, introduction et notes "
+        "par Jules Tricot (Vrin, 1959 ; rééd.).</p>"
+        "</footer>"
+    )
+
+
+def build_ethique(css_href, js_href):
+    """One page per book; each chapter is an anchor in the Tricot translation."""
+    books = []
+    for siglum, name, _ne_page in NE_BOOKS:
+        book_num = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10}[siglum]
+        folder = EN_ROOT / f"livre-{book_num:02d}"
+        paths = sorted(folder.glob("chapitre-*.ejs"))
+        if not paths:
+            raise SystemExit(f"No chapters in {folder}")
+        chapters = []
+        parts = []
+        for path in paths:
+            markup = path.read_text(encoding="utf-8").strip()
+            meta = parse_chapter_ejs(markup)
+            if not meta:
+                raise SystemExit(f"Could not parse chapter header in {path}")
+            chapters.append(meta)
+            parts.append(
+                f'<section class="ethique-chapitre">\n{markup}\n</section>'
+            )
+        page = f"ethique-livre-{book_num:02d}.html"
+        body = (
+            f"<h1>Livre {siglum}. {html.escape(name)}</h1>\n"
+            f'{en_chapter_nav(chapters)}'
+            f'<div class="ethique-texte">\n'
+            + "\n".join(parts)
+            + "\n</div>\n"
+            + en_credits()
+        )
+        books.append({
+            "siglum": siglum,
+            "name": name,
+            "page": page,
+            "chapters": chapters,
+            "body": body,
+            "title": f"Livre {siglum}. {name}",
+        })
+
+    works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
+    main = (
+        "<h1>Éthique à Nicomaque</h1>\n"
+        f'<nav class="toc" id="toc">\n{en_toc_html(books)}\n</nav>\n'
+        + en_credits()
+    )
+    (OUT / EN_PAGE).write_text(
+        page_html(
+            "Éthique à Nicomaque",
+            works_top,
+            main,
+            css_href=css_href,
+            js_href=js_href,
+        ),
+        encoding="utf-8",
+    )
+
+    for index, book in enumerate(books):
+        links = [
+            '<a href="index.html">Œuvres</a>',
+            f'<a href="{EN_PAGE}">Éthique</a>',
+            f'<a href="{NE_PAGE}">Commentaire</a>',
+        ]
+        if index:
+            links.append(f'<a href="{books[index - 1]["page"]}">Précédente</a>')
+        if index + 1 < len(books):
+            links.append(f'<a href="{books[index + 1]["page"]}">Suivante</a>')
+        top = '<header class="top"><div>' + "".join(links) + "</div></header>"
+        (OUT / book["page"]).write_text(
+            page_html(book["title"], top, book["body"], css_href=css_href, js_href=js_href),
+            encoding="utf-8",
+        )
+
+    return sum(len(book["chapters"]) for book in books)
 
 
 def format_section(body):
@@ -1062,16 +1222,18 @@ def main():
         encoding="utf-8",
     )
     ne_linked, ne_total = build_ne(css_href, js_href)
+    en_chapters = build_ethique(css_href, js_href)
     iia_pages, iia_linked, iia_total = build_summa_part(
         ST / "iia-iiae", "iia-iiae-", TOC_PAGE, "IIa-IIae", css_href, js_href, nest_justice=True,
     )
     ia_pages, ia_linked, ia_total = build_summa_part(
         ST / "ia-iiae", "ia-iiae-", "ia-iiae.html", "Ia-IIae", css_href, js_href,
     )
-    print(f"pages: {iia_pages + ia_pages + 5 + len(NE_BOOKS)}")
+    print(f"pages: {iia_pages + ia_pages + 6 + len(NE_BOOKS) + len(NE_BOOKS)}")
     print(f"iia-iiae toc links: {iia_linked}/{iia_total}")
     print(f"ia-iiae toc links: {ia_linked}/{ia_total}")
     print(f"ne toc links: {ne_linked}/{ne_total}")
+    print(f"ethique chapters: {en_chapters}")
     print(f"Site written to {OUT}")
 
 

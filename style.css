@@ -235,3 +235,72 @@ a.to-top:hover { color: #80AFC1; }
   font-variant-numeric: tabular-nums;
   color: #A5ADB5;
 }
+.ethique-texte {
+  margin-top: 1.5rem;
+}
+.ethique-chapitre {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #292F35;
+}
+.ethique-chapitre:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.entete-chapitre {
+  scroll-margin-top: calc(var(--header-h) + 0.35rem);
+}
+.entete-chapitre .numero-chapitre {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #A5ADB5;
+}
+.entete-chapitre h1 {
+  margin: 0.35rem 0 1rem;
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+p.paragraphe {
+  margin: 0.85rem 0;
+}
+.bekker-page,
+.ligne-bekker {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: #80AFC1;
+  letter-spacing: 0.02em;
+}
+p.page-imprimee {
+  margin: 1.25rem 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: #A5ADB5;
+}
+.notes-bas-de-page {
+  margin: 1.25rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid #292F35;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #A5ADB5;
+}
+.notes-bas-de-page .notes {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.notes-bas-de-page li {
+  margin: 0.45rem 0;
+}
+.renvoi-note {
+  text-decoration: none;
+}
+.renvoi-note sup {
+  font-size: 0.72em;
+  color: #80AFC1;
+}
+.renvoi-texte {
+  margin-right: 0.35rem;
+  text-decoration: none;
+  color: #80AFC1;
+}

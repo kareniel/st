@@ -1,0 +1,181 @@
+Introduction
+Les traductions françaises de l'Éthique à Nicomaque ne manquent pas, et le
+présent travail peut sembler, à première vue, n'être ni nécessaire, ni urgent.
+Nous n'avons pas cependant hésité à l'entreprendre  ; nous croyons que cette
+nouvelle version n'est pas superﬂue et qu'elle est susceptible de rendre des
+services.  Les traductions existantes laissent, en effet, beaucoup à désirer.  Celle
+de Thurot remonte à plus d'un siècle, et, malgré ses mérites, ne sufﬁt plus
+aujourd'hui.  La dernière en date, due à J. V oilquin, est élégante mais peu ﬁdèle,
+et s'adresse à un public non spécialisé, plus sensible à l'agrément littéraire qu'à la
+précision philosophique.  Or il sufﬁt de jeter un coup d'oeil sur l' Éthique à
+Nicomaque pour se rendre compte qu'elle est une oeuvre sévère, à texture serrée,
+et qu'elle n'a rien de commun avec ce qu'on entend fréquemment par « ouvrage
+de morale  », c'est-à-dire un recueil de remarques banales sur la vertu ou le
+bonheur.  On a affaire ici à un exposé systématique, souvent obscur, et dont le
+ton n'est pas différent de celui des autres parties du Corpus aristotelicum : même
+souci du rattachement des faits aux principes, même rigueur dans
+l'enchaînement des raisons, même indifférence aussi à la perfection de la forme.
+L'Éthique demande donc a être étudiée et présentée comme une œuvre
+strictement technique et didactique.
+Le devoir du traducteur se trouve ainsi tout tracé, et nous avons fait notre
+possible pour le remplir.  Comme dans nos précédents travaux, nous avons
+voulu rendre avec ﬁdélité la pensée de l'auteur, sans tomber dans la paraphrase,
+mais aussi sans nous asservir à une littéralité qui eût été à l'encontre de notre
+but.
+Nous avions à éclaircir un grand nombre de passages difﬁciles ou contestés.
+Persuadé qu'Aristote ne se comprend bien que par lui-même, nous avons utilisé
+en premier lieu les autres traités de morale dont on lui attribue, à tort ou à
+raison, la paternité, et notamment l'Éthique à Eudème et (dans une plus faible
+mesure) les Magna moralia.  Mais étant donné les questions d'authenticité qui se
+posent au sujet de ces ouvrages, nous devons préciser à cette place dans quel
+esprit et avec quelles restrictions nous les avons mis à contribution.
+I.  L'Éthique à Eudème ﬁgure selon toute probabilité au catalogue de Diogène
+Laërce sous le titre ηθικων α' β' γ' δ' (et ε' selon certains manuscrits), avec le
+no  381.  Ses rappports avec l'Éthique à Nicomaque sont manifestes, puisqu'il y a
+identité pour trois livres (V , VI et VII de l'Éth.  à Nic., et IV , V et VI de l'Éth.  à
+Eud.) et de multiples correspondances pour les livres restants.  On sait que
+l'Éthique à Eudème soulève de graves problèmes d'authenticité et de chronologie.
+Sans entrer dans des détails qui ne nous intéressent pas directement ici,
+rappelons seulement qu'à la ﬁn du siècle dernier A.  Grant, L.  Spengel et
+F .  Susemihl considéraient l'Éthique à Eudème comme plus récente que l'Éthique à
+Nicomaque, et comme étant l'œuvre, non pas d'Aristote, mais de son disciple
+15
+
+Eudème.  G. Rodier partageait encore cette opinion.  Mais depuis les travaux de
+W .  Jaeger et de A.  Mansion, on admet couramment aujourd'hui (R.  Walzer,
+K. O. Brink, J. Léonard, F . Nuyens, L. Robin, etc.) que l'Éthique à Eudème s'insère
+logiquement et chronologiquement entre le Protreptique, qui remonte à la jeunesse
+de l'auteur, et l'Éthique à Nicomaque, qui appartient à une phase plus récente de
+son activité philosophique, et qui est à peu près contemporaine du de Anima.
+L'Éthique à Eudème, dont on ne saurait plus dès lors contester l'attribution à
+Aristote, doit être ainsi rattachée à la période dite d'Assos, antérieure à la
+fondation du Lycée, entre les années 348 à 355.  Nous serions en présence de la
+forme la plus ancienne de l' Éthique à Nicomaque, et l'auteur aura lui-même
+transporté plus tard des morceaux de cette première version dans la seconde.
+Cette manière de voir, corroborée par le contenu même de l'ouvrage, a rallié la
+presque unanimité des interprètes, et il ne reste guère que E. J. Schaecher pour
+défendre la position de Spengel et de Susemihl.
+Dans ces conditions, et le problème de l'authenticité paraissant résolu dans
+le sens de l'afﬁrmative, il devenait possible de se reporter en toute sécurité aux
+explications et aux développements parallèles de l'Éthique à Eudème, laquelle offre
+l'avantage d'un exposé en général plus simple et plus accessible que celui des
+passages correspondants de l'Éthique déﬁnitive.  Nous avons abondamment puisé à
+cette source qui n'est pas suspecte, et qui, même en la supposant inauthentique,
+est de bonne époque et reproduit avec une ﬁdélité entière l'enseignement du plus
+ancien péripatétisme.
+II.  L'authenticité de la Grande Morale (Magna moralia, deux livres, le
+troisième est perdu) demeure beaucoup plus incertaine.  L'ouvrage est d'ailleurs
+de qualité inférieure.  C'est une sorte de résumé scolaire, sans originalité, où se
+décèle l'inﬂuence de Théophraste, et qui s'inspire, soit de l' Éthique à Eudème,
+comme le croit F .  Susemihl, soit plutôt de l'Éthique à Nicomaque (K.  O.  Brink).
+Mais la date du IIIe siècle de notre ère qu'on lui assigne d'ordinaire est sans
+doute trop récente.  Les travaux de K.  O.  Brink, dont nous avons déjà cité le
+nom, établissent que l'ouvrage remonte bien au-delà et qu'il appartient peut-être
+à la génération qui a suivi la mort d'Aristote.  H.  von  Arnim est allé plus loin
+encore dans cette direction.  Reprenant une opinion émise autrefois par
+Schleiermacher, il a défendu avec talent l'authenticité des Magna moralia et leur
+attribution à Aristote.  L'œuvre serait même, selon lui, antérieure aux deux
+Éthiques, et aurait suivi de près le Protreptique.  Ses arguments n'ont pas convaincu
+des critiques aussi avertis que A. Mansion et W . Jaeger : ce dernier, s'appuyant
+notamment sur certaines particularités linguistiques, a montré que la Grande
+Morale ne peut être de la main du Stagirite, et que son contenu et son
+vocabulaire trahissent une origine post-aristotélicienne.  Que la Grande Morale
+soit, ou plus probablement, ne soit pas d'Aristote lui-même, il reste que la date
+de sa composition est très ancienne et sufﬁsamment reculée pour qu'on discerne,
+sans trop de risques d'erreur, des traces des leçons morales du Lycée.  Il est donc
+16
+
+permis de la consulter moyennant quelque précaution, et elle nous a parfois été
+utile pour éclaircir des passages controversés de l'Éthique à Nicomaque.
+Nous passerons sous silence le petit opuscule de Virtutibus et Vitiis, dont
+l'auteur est un éclectique ou un péripatéticien du début de l'ère chrétienne  :
+œuvre insigniﬁante, dont Aristote n'est sûrement pas l'auteur, et qui, ne serait-ce
+que par sa brièveté, est à écarter d'emblée.
+V oilà pour les différents traités de morale d'Aristote, et l'aide qu'il sont
+susceptibles de fournir.
+Les commentaires grecs d'Aspasius, d'Héliodore, d'Eustrate et de Michel
+d'Éphèse, édités entre 1889 et 1901, dans la collection de l'Académie de Berlin,
+par les soins de G. Heylbut et M. Hayduck, sont également d'un grand secours
+pour l'intelligence de l'Éthique.  Les Praeter commentaria, Scriptora minora (Supplem.
+arist., II) d'Alexandre d'Aphrodise, édités par I.  Bruns, en 1891, dans la même
+collection, renferment aussi des pages pénétrantes dont nous avons tiré proﬁt.
+Parmi les commentaires latins, celui de St  Thomas joint à des vues
+synthétiques, des aperçus remarquables par leur clarté et leur précision.  Il
+demeure un instrument indispensable, et nous y avons eu constamment recours.
+Le commentaire de Sylvester Maurus, savant jésuite du XVIIe siècle, est aussi
+très important.  —  On trouvera plus loin les indications bibliographiques
+nécessaires [non reproduites ici].
+Passons aux traductions anciennes et modernes.
+Les anciennes traductions latines du Moyen-Âge et de la Renaissance sont,
+pour des mérites divers, toujours recommandables.  La Versio Antiqua, de
+Guillaume de Moerbeke, sur laquelle St Thomas a établi son commentaire, est
+un décalque presque mot pour mot de l'original grec, et à ce titre vaut encore
+d'être consulté.  Citons encore la version de D.  Lambin, le savant philologue du
+XVIe siècle  ; elle paraphrase avec élégance, discrétion et exactitude, la pensée
+d'Aristote, et nous a servi de guide dans un petit nombre de passages
+controversés.
+Les traductions anglaises de l'Éthique à Nicomaque sont nombreuses et sûres.
+Nous sommes grandement redevable à celles de H. Rackham et de W . D. Ross.
+Cette dernière, qui ﬁgure au tome IX de l'Oxford translation, est un travail de la
+plus haute valeur, à la fois par son élégance et sa ﬁdélité.
+Enﬁn parmi les traductions allemandes, la plus récente, celle de F .  Dirlmeier
+(Berlin, 1956), est excellente et enrichie de nombreuses notes.
+Toutes ces traductions ont heureusement facilité notre tâche : il en est fait
+mention dans notre bibliographie [non reproduite ici].
+17
+
+Enﬁn, nous avons plus particulièrement mis à contribution les ouvrages
+suivants :
+1o L'édition de J.  Burnet ( the Ethics of Aristotle, Londres, 1900) dont
+l'Introduction générale, les préfaces particulières à chaque livre et les notes sont
+de premier ordre.
+2o Le commentaire anglais de H. Harold Joachim, publié par D. A. Rees à
+Oxford en 1951, qui est un chef-d'œuvre de clarté et contient les vues les plus
+pénétrantes.
+3o La traduction française, avec commentaire, des deux premiers livres de
+l'Éthique, par J. Souilhé et G. Cruchon (1929), ainsi que l'édition annotée du Xe
+livre, par G. Rodier (1897).
+(On voudra bien se reporter, pour les détails, à la Bibliographie) [non
+reproduite ici].
+Nous avons adopté comme texte de base, l'édition de F .  Susemihl, revue
+par O. Apelt (3e édition, Leipzig, 1912), qui est correcte et maniable.  Pour un
+certain nombre de passages, signalés dans nos notes, nous avons accordé la
+préférence aux leçons de Bekker, Ramsauer, Bywater, Burnet, etc.  Les
+références à l'édition Bekker sont reproduites en marge, selon un usage constant
+(que J. V oilquin, disons-le en passant, a eu le tort de ne pas respecter).
+Il n'entre pas dans notre dessein de faire précéder cette traduction d'une
+étude d'ensemble de la morale d'Aristote, tâche qui a été accomplie maintes fois
+et souvent d'une façon qui rend un nouvel exposé inutile.  Recommandons entre
+autres travaux la substantielle préface de G, Rodier à son édition du texte grec
+du Xe livre (préface reprise dans Études de Philosophie grecque, Paris, 1923, p. 177 à
+217), les pages si denses de W . D. Ross (Aristote, éd.  franç., p. 262 à 325) et de
+L.  Robin (Aristote, p.  209-271), ainsi que le petit ouvrage de ce dernier sur la
+Morale antique (Paris, 1938), qui replace l'Éthique aristotélicienne dans le courant
+général des doctrines et des idées morales de l'antiquité classique.
+Nous ne nous arrêterons pas non plus à discuter la question de chronologie,
+devenue en quelque sorte à la mode depuis les recherches de W .  Jaeger et de
+A. Mansion.  La solution proposée par W . Jaeger et amendée par A. Mansion,
+entre les années 1923 et 1927, a été récemment renouvelée par F . Nuyens, dans
+son livre célèbre Sur l'Évolution de la Psychologie d'Aristote (Louvain, La Haye et
+Paris, 1948 ; la première édition, en langue néerlandaise, est de 1939).  À l'aide
+de critères noologiques dont il a su faire un si fécond emploi, le savant critique a
+18
+
+apporté de notables corrections aux hypothèses parfois aventureuses de
+W .  Jaeger.  Tout en admettant avec ce dernier que l' Éthique à Nicomaque
+appartient à un stade relativement avancé de l'évolution philosophique
+d'Aristote, et qu'elle doit être rattachée à l'époque où le Lycée se trouvait en
+plein essor, F . Nuyens estime cependant que l'ouvrage est antérieur à la période
+proprement ﬁnale de la carrière du Stagirite et qu'il a dû précéder de plusieurs
+années la rédaction du traité de l'Âme, lequel, par sa conception de l'âme-
+entéléchie, est manifestement d'une date très tardive et marque l'aboutissement
+de la noétique aristotélicienne.  La thèse de F . Nuyens, appuyée sur un examen
+minutieux et objectif des textes du Corpus, est assurément des plus séduisantes et
+se présente avec tous les caractères d'une haute vraisemblance.  Elle projette une
+lumière nouvelle sur les étapes de la doctrine morale d'Aristote ; elle constitue de
+toute façon un point de départ solide pour des investigations ultérieures, et rend
+dès maintenant des services signalés pour l'intelligence d'un certain nombre de
+passages demeurés obscurs jusqu'à ce jour.  Nous n'avons eu garde de négliger
+un apport si important.
+J. T .
+19
