@@ -22,7 +22,7 @@ TOC_PAGE = "iia-iiae.html"
 ST_PAGE = "st.html"
 NE_PAGE = "ne.html"
 EN_PAGE = "ethique.html"
-EN_ROOT = ROOT / "documents" / "ethique-a-nicomaque"
+EN_ROOT = ROOT / "en"
 WORKS = [
     ("ST", "Somme théologique", ST_PAGE),
     ("NE", "Commentaire de l’Éthique à Nicomaque", NE_PAGE),
