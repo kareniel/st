@@ -58,6 +58,10 @@ h1, h2, p.center {
   line-height: 1.45;
   color: #A5ADB5;
 }
+.credits-lead {
+  margin-top: 0.75rem;
+  margin-bottom: 1.5rem;
+}
 .credits p { margin: 0; text-align: left; }
 .credits p + p { margin-top: 0.35rem; }
 .credits a[href],
@@ -271,11 +275,24 @@ p.paragraphe {
   color: #80AFC1;
   letter-spacing: 0.02em;
 }
-p.page-imprimee {
-  margin: 1.25rem 0;
-  font-size: 0.8rem;
-  text-align: center;
-  color: #A5ADB5;
+a.bekker-page {
+  text-decoration: none;
+}
+a.bekker-page:hover {
+  text-decoration: underline;
+}
+a.bekker-page:target {
+  background: rgba(128, 175, 193, 0.18);
+  border-radius: 0.15rem;
+  scroll-margin-top: 4rem;
+}
+a.ref-bekker {
+  font-variant-numeric: tabular-nums;
+  color: #80AFC1;
+  text-decoration: none;
+}
+a.ref-bekker:hover {
+  text-decoration: underline;
 }
 .notes-bas-de-page {
   margin: 1.25rem 0 0;
@@ -284,6 +301,9 @@ p.page-imprimee {
   font-size: 0.92rem;
   line-height: 1.5;
   color: #A5ADB5;
+}
+.notes-bas-de-page.notes-livre {
+  margin-top: 2.5rem;
 }
 .notes-bas-de-page .notes {
   margin: 0;

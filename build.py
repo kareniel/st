@@ -23,6 +23,7 @@ ST_PAGE = "st.html"
 NE_PAGE = "ne.html"
 EN_PAGE = "ethique.html"
 EN_ROOT = ROOT / "en"
+HOME_TITLE = "Œuvres"
 WORKS = [
     ("ST", "Somme théologique", ST_PAGE),
     ("NE", "Commentaire de l’Éthique à Nicomaque", NE_PAGE),
@@ -499,40 +500,45 @@ def choice_html(title, entries, credits=""):
         else:
             items.append(f'<li><div class="part">{inner}</div></li>')
     return (
-        f"<h1>{html.escape(title)}</h1>\n<ul class=\"parts\">\n"
+        f"<h1>{html.escape(title)}</h1>\n"
+        + credits
+        + f"<ul class=\"parts\">\n"
         + "\n".join(items)
         + "\n</ul>\n"
-        + credits
     )
 
 
 def site_credits():
     return (
-        '<footer class="credits">'
+        '<div class="credits credits-lead">'
         "<p>Ce site a pour but de rendre plus facile l’utilisation du texte par les étudiants en philosophie.</p>"
-        "<p>Le texte est mis à disposition par le projet "
-        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>.</p>"
-        "</footer>"
+        "<p>Les éditions et traductions sont indiquées au début de chaque œuvre.</p>"
+        "</div>"
     )
 
 
 def st_credits():
     return (
-        '<footer class="credits">'
+        '<div class="credits credits-lead">'
         "<p>De la Ia à la IIIa, la traduction est celle d’Aimon-Marie Roguet, "
         "publiée au Cerf de 1984 à 1986. "
         "Le Supplément est la traduction des dominicains de la Revue des Jeunes, "
         "parue dans les années 1930.</p>"
-        "</footer>"
+        "<p>Texte repris du projet "
+        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>.</p>"
+        "</div>"
     )
 
 
 def ne_credits():
     return (
-        '<footer class="credits">'
+        '<div class="credits credits-lead">'
         "<p>La traduction est celle du professeur Yvan Pelletier, "
-        "de l’Université Laval, vers 1999.</p>"
-        "</footer>"
+        "de l’Université Laval, vers 1999 (complétant celle de l’abbé Germain "
+        "Dandenault).</p>"
+        "<p>Texte repris du projet "
+        "<a href=\"http://docteurangelique.free.fr/\">Docteur Angélique</a>.</p>"
+        "</div>"
     )
 
 
@@ -659,6 +665,8 @@ def build_ne(css_href, js_href):
     if len(files) != len(NE_BOOKS):
         raise SystemExit(f"Expected {len(NE_BOOKS)} books in {ROOT / 'ne'}, found {len(files)}")
 
+    anchor_book = en_collect_bekker_anchor_books()
+    page_to_livre, _livre_siglum = en_collect_bekker_livres()
     books = []
     anchor_to_page = {}
     for (siglum, name, page), path in zip(NE_BOOKS, files):
@@ -667,6 +675,7 @@ def build_ne(css_href, js_href):
         body = add_anchor_ids(clean_word(path.read_text(encoding="utf-8")))
         if page == "livre-01.html":
             body = lesson_headings(body)
+        body = ne_link_bekker_refs(body, anchor_book, page_to_livre)
         for anchor in re.findall(r'\b(?:id|name)="([^"]+)"', body):
             anchor_to_page.setdefault(anchor, page)
         books.append({
@@ -679,8 +688,8 @@ def build_ne(css_href, js_href):
     works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
     main = (
         "<h1>Commentaire de l’Éthique à Nicomaque</h1>\n"
-        f'<nav class="toc" id="toc">\n{ne_toc_html(entries)}\n</nav>\n'
         + ne_credits()
+        + f'<nav class="toc" id="toc">\n{ne_toc_html(entries)}\n</nav>\n'
     )
     (OUT / NE_PAGE).write_text(
         page_html(
@@ -714,17 +723,56 @@ def build_ne(css_href, js_href):
 
 CHAPTER_HEADER_RE = re.compile(
     r'<header class="entete-chapitre"\s+id="([^"]+)"[^>]*>\s*'
-    r'<p class="numero-chapitre">(\d+)\s*<span class="bekker-plage">\(([^)]*)\)</span></p>\s*'
+    r'<p class="numero-chapitre">(\d+)</p>\s*'
     r"<h1>(.*?)</h1>",
     re.S,
 )
+CHAPTER_BEKKER_PLAGE_RE = re.compile(
+    r'\s*<span class="bekker-plage">\([^)]*\)</span>'
+)
+PAGE_IMPRIMEE_RE = re.compile(r'<p class="page-imprimee"[^>]*>.*?</p>\s*', re.S)
+NOTES_FOOTER_RE = re.compile(
+    r'<footer class="notes-bas-de-page">\s*<ol class="notes">(.*?)</ol>\s*</footer>\s*',
+    re.S,
+)
+NOTE_ITEM_RE = re.compile(r"<li\b[^>]*>.*?</li>", re.S)
+
+
+def en_strip_chapter_bekker_plage(markup):
+    return CHAPTER_BEKKER_PLAGE_RE.sub("", markup)
+
+
+def en_prepare_chapter_markup(markup):
+    """Drop printed book page numbers; pull footnotes for the book-level block."""
+    markup = PAGE_IMPRIMEE_RE.sub("", markup)
+    note_items = []
+
+    def strip_footer(match):
+        note_items.extend(
+            item.strip() for item in NOTE_ITEM_RE.findall(match.group(1))
+        )
+        return ""
+
+    markup = NOTES_FOOTER_RE.sub(strip_footer, markup)
+    return markup.strip(), note_items
+
+
+def en_book_notes_footer(note_items):
+    if not note_items:
+        return ""
+    rows = "\n    ".join(note_items)
+    return (
+        '<footer class="notes-bas-de-page notes-livre">\n'
+        f"  <ol class=\"notes\">\n    {rows}\n  </ol>\n"
+        "</footer>\n"
+    )
 
 
 def parse_chapter_ejs(markup):
     match = CHAPTER_HEADER_RE.search(markup)
     if not match:
         return None
-    anchor, numero, plage, title = match.groups()
+    anchor, numero, title = match.groups()
     title = re.sub(
         r'<a\b[^>]*\bclass="renvoi-note"[^>]*>.*?</a>',
         "",
@@ -735,7 +783,6 @@ def parse_chapter_ejs(markup):
     return {
         "anchor": anchor,
         "numero": numero,
-        "plage": plage.strip(),
         "title": title,
     }
 
@@ -777,7 +824,7 @@ def en_toc_html(books):
             )
         title = html.escape(f"Livre {siglum}. {name}")
         blocks.append(
-            '<details class="toc-block" open>\n'
+            '<details class="toc-block">\n'
             f'<summary><span class="toc-title">{title}</span></summary>\n'
             + "\n".join(items)
             + "\n</details>"
@@ -787,26 +834,186 @@ def en_toc_html(books):
 
 def en_credits():
     return (
-        '<footer class="credits">'
+        '<div class="credits credits-lead">'
         "<p>Texte grec établi par I. Bywater. Traduction, introduction et notes "
         "par Jules Tricot (Vrin, 1959 ; rééd.).</p>"
-        "</footer>"
+        "</div>"
     )
+
+
+EN_ROMAN_TO_NUM = {
+    "I": 1,
+    "II": 2,
+    "III": 3,
+    "IV": 4,
+    "V": 5,
+    "VI": 6,
+    "VII": 7,
+    "VIII": 8,
+    "IX": 9,
+    "X": 10,
+}
+CHAPTER_BEKKER_RANGE_RE = re.compile(r'data-bekker="(\d+[ab])(?:-(\d+[ab]))?"')
+BEKKER_PAGE_MARK_RE = re.compile(r'<span class="bekker-page">(\d+[ab])</span>')
+
+
+def bekker_sort_key(page):
+    number, column = int(page[:-1]), page[-1]
+    return number, 0 if column == "a" else 1
+
+
+def bekker_next_column(page):
+    number, column = int(page[:-1]), page[-1]
+    if column == "a":
+        return f"{number}b"
+    return f"{number + 1}a"
+
+
+def expand_bekker_range(start, end):
+    pages = []
+    current = start
+    while True:
+        pages.append(current)
+        if current == end:
+            break
+        current = bekker_next_column(current)
+    return pages
+
+
+def en_collect_bekker_livres():
+    """Map each Bekker column in the Ethics to a book (1–10)."""
+    page_to_livre = {}
+    livre_siglum = {}
+    for siglum, _name, _ne_page in NE_BOOKS:
+        book_num = EN_ROMAN_TO_NUM[siglum]
+        livre_siglum[book_num] = siglum
+        folder = EN_ROOT / f"livre-{book_num:02d}"
+        for path in sorted(folder.glob("chapitre-*.ejs")):
+            match = CHAPTER_BEKKER_RANGE_RE.search(path.read_text(encoding="utf-8"))
+            if not match:
+                raise SystemExit(f"No data-bekker range in {path}")
+            start, end = match.groups()
+            end = end or start
+            for page in expand_bekker_range(start, end):
+                page_to_livre[page] = book_num
+    return page_to_livre, livre_siglum
+
+
+def en_collect_bekker_anchor_books():
+    """Book whose HTML page holds #PAGE for each column (first in-text marker)."""
+    anchor_book = {}
+    for siglum, _name, _ne_page in NE_BOOKS:
+        book_num = EN_ROMAN_TO_NUM[siglum]
+        folder = EN_ROOT / f"livre-{book_num:02d}"
+        for path in sorted(folder.glob("chapitre-*.ejs")):
+            for page in BEKKER_PAGE_MARK_RE.findall(path.read_text(encoding="utf-8")):
+                anchor_book.setdefault(page, book_num)
+    return anchor_book
+
+
+def bekker_page_href(page, anchor_book, current_book):
+    book = anchor_book.get(page, current_book)
+    if book == current_book:
+        return f"#{page}"
+    return f"ethique-livre-{book:02d}.html#{page}"
+
+
+def ethique_bekker_href(page, anchor_book, page_to_livre):
+    """Link from commentary pages to the Tricot text."""
+    if page not in page_to_livre:
+        return None
+    book = anchor_book.get(page, page_to_livre[page])
+    return f"ethique-livre-{book:02d}.html#{page}"
+
+
+NE_BEKKER_IN_TEXT_RE = re.compile(
+    r"(?<![#/\w])"
+    r"(\d{4})([ab])"
+    r"(?:(\d+)|\s+(\d+))?"
+    r"(?![ab])"
+)
+
+
+def ne_link_bekker_refs(markup, anchor_book, page_to_livre):
+    """Link Aristotle Ethics Bekker markers in the commentary."""
+
+    def link_chunk(text):
+        def repl(match):
+            page = match.group(1) + match.group(2)
+            href = ethique_bekker_href(page, anchor_book, page_to_livre)
+            if not href:
+                return match.group(0)
+            line = match.group(3) or match.group(4) or ""
+            label = html.escape(page + line)
+            return f'<a class="ref-bekker" href="{html.escape(href)}">{label}</a>'
+
+        return NE_BEKKER_IN_TEXT_RE.sub(repl, text)
+
+    parts = re.split(r"(<[^>]+>)", markup)
+    return "".join(link_chunk(part) if not part.startswith("<") else part for part in parts)
+
+
+def en_link_bekker_markup(markup, current_book, anchor_book, assigned_ids):
+    """Turn bekker page markers into links; one id anchor per column in reading order."""
+
+    def link_page(page):
+        href = bekker_page_href(page, anchor_book, current_book)
+        label = html.escape(page)
+        if page not in assigned_ids:
+            assigned_ids.add(page)
+            return (
+                f'<a class="bekker-page" id="{html.escape(page)}" '
+                f'href="{html.escape(href)}">{label}</a>'
+            )
+        return f'<a class="bekker-page" href="{html.escape(href)}">{label}</a>'
+
+    return BEKKER_PAGE_MARK_RE.sub(lambda m: link_page(m.group(1)), markup)
+
+
+def write_en_bekker_index():
+    page_to_livre, livre_siglum = en_collect_bekker_livres()
+
+    lines = [
+        "# Index Bekker → livre (Éthique à Nicomaque)",
+        "# Format : page<TAB>livre<TAB>sigle",
+        "#   page  — colonne Bekker (ex. 1094a)",
+        "#   livre — numéro du livre 1–10 (découpage Tricot)",
+        "#   sigle — chiffre romain I–X",
+        "# Aux limites entre livres, la colonne est rattachée au livre qui l’ouvre.",
+        "# Ancre HTML : ethique-livre-NN.html#PAGE (ex. #1094a).",
+        "# Généré par build.py ; régénérer avec : python3 build.py",
+        "",
+    ]
+    for page in sorted(page_to_livre, key=bekker_sort_key):
+        livre = page_to_livre[page]
+        lines.append(f"{page}\t{livre}\t{livre_siglum[livre]}")
+    path = EN_ROOT / "bekker-livres.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def build_ethique(css_href, js_href):
     """One page per book; each chapter is an anchor in the Tricot translation."""
+    anchor_book = en_collect_bekker_anchor_books()
+    assigned_bekker_ids = set()
     books = []
     for siglum, name, _ne_page in NE_BOOKS:
-        book_num = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10}[siglum]
+        book_num = EN_ROMAN_TO_NUM[siglum]
         folder = EN_ROOT / f"livre-{book_num:02d}"
         paths = sorted(folder.glob("chapitre-*.ejs"))
         if not paths:
             raise SystemExit(f"No chapters in {folder}")
         chapters = []
         parts = []
+        book_notes = []
         for path in paths:
             markup = path.read_text(encoding="utf-8").strip()
+            markup = en_strip_chapter_bekker_plage(markup)
+            markup = en_link_bekker_markup(
+                markup, book_num, anchor_book, assigned_bekker_ids
+            )
+            markup, note_items = en_prepare_chapter_markup(markup)
+            book_notes.extend(note_items)
             meta = parse_chapter_ejs(markup)
             if not meta:
                 raise SystemExit(f"Could not parse chapter header in {path}")
@@ -817,11 +1024,11 @@ def build_ethique(css_href, js_href):
         page = f"ethique-livre-{book_num:02d}.html"
         body = (
             f"<h1>Livre {siglum}. {html.escape(name)}</h1>\n"
-            f'{en_chapter_nav(chapters)}'
-            f'<div class="ethique-texte">\n'
+            + en_chapter_nav(chapters)
+            + '<div class="ethique-texte">\n'
             + "\n".join(parts)
             + "\n</div>\n"
-            + en_credits()
+            + en_book_notes_footer(book_notes)
         )
         books.append({
             "siglum": siglum,
@@ -835,8 +1042,8 @@ def build_ethique(css_href, js_href):
     works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
     main = (
         "<h1>Éthique à Nicomaque</h1>\n"
-        f'<nav class="toc" id="toc">\n{en_toc_html(books)}\n</nav>\n'
         + en_credits()
+        + f'<nav class="toc" id="toc">\n{en_toc_html(books)}\n</nav>\n'
     )
     (OUT / EN_PAGE).write_text(
         page_html(
@@ -865,6 +1072,7 @@ def build_ethique(css_href, js_href):
             encoding="utf-8",
         )
 
+    write_en_bekker_index()
     return sum(len(book["chapters"]) for book in books)
 
 
@@ -1203,9 +1411,9 @@ def main():
     works_top = '<header class="top"><div><a href="index.html">Œuvres</a></div></header>'
     (OUT / "index.html").write_text(
         page_html(
-            "Saint Thomas d’Aquin",
+            HOME_TITLE,
             home_top,
-            choice_html("Saint Thomas d’Aquin", WORKS, site_credits()),
+            choice_html(HOME_TITLE, WORKS, site_credits()),
             css_href=css_href,
             js_href=js_href,
         ),
