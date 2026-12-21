@@ -757,6 +757,34 @@ def en_prepare_chapter_markup(markup):
     return markup.strip(), note_items
 
 
+def en_note_nums_linked_from_body(markup):
+    nums = set(re.findall(r'href="#fn-(\d+)"', markup))
+    nums.update(re.findall(r'id="fnref-(\d+)"', markup))
+    return nums
+
+
+def en_ensure_note_backlinks(note_items, linked_nums):
+    """Add ↑ back to text when the body cites the note but the li had no renvoi-texte."""
+    out = []
+    backlink = (
+        '<a href="#fnref-{num}" class="renvoi-texte" aria-label="Retour au texte">↑</a>'
+    )
+    for item in note_items:
+        match = re.match(r'<li id="fn-(\d+)"', item)
+        if not match:
+            out.append(item)
+            continue
+        num = match.group(1)
+        if "renvoi-texte" in item or num not in linked_nums:
+            out.append(item)
+            continue
+        insert = backlink.format(num=num)
+        out.append(
+            re.sub(r"(<li id=\"fn-\d+\"[^>]*>\s*)", r"\1" + insert + "\n      ", item, count=1)
+        )
+    return out
+
+
 def en_book_notes_footer(note_items):
     if not note_items:
         return ""
@@ -766,6 +794,73 @@ def en_book_notes_footer(note_items):
         f"  <ol class=\"notes\">\n    {rows}\n  </ol>\n"
         "</footer>\n"
     )
+
+
+def en_collect_book_note_ids(folder):
+    note_ids = set()
+    for path in folder.glob("chapitre-*.ejs"):
+        note_ids.update(re.findall(r'id="fn-(\d+)"', path.read_text(encoding="utf-8")))
+    return note_ids
+
+
+FOOTNOTE_GLUED_RE = re.compile(
+    r"([A-Za-zÀ-ÖØ-öø-ÿ])(\d{1,3})(?=[\s,.;:)\]»\"'\—–-]|$)"
+)
+FOOTNOTE_SPACED_RE = re.compile(
+    r"(?<=[a-zàâäéèêëïîôùûüç])\s+(\d{1,3})\s+(?=[a-zàâäéèêëïîôùûüç])"
+)
+
+
+def en_footnote_link(num, note_ids, fnref_ids_used):
+    if num not in note_ids:
+        return None
+    id_attr = ""
+    if num not in fnref_ids_used:
+        fnref_ids_used.add(num)
+        id_attr = f' id="fnref-{num}"'
+    return (
+        f'<a href="#fn-{num}"{id_attr} class="renvoi-note">'
+        f"<sup>{num}</sup></a>"
+    )
+
+
+def en_link_footnote_refs(markup, note_ids, fnref_ids_used):
+    """Turn note markers in the body into links to the book footnotes block."""
+    if not note_ids:
+        return markup
+
+    fnref_ids_used.update(re.findall(r'id="fnref-(\d+)"', markup))
+
+    def bare_sup(match):
+        link = en_footnote_link(match.group(1), note_ids, fnref_ids_used)
+        return link if link else match.group(0)
+
+    markup = re.sub(r"<sup>(\d+)</sup>", bare_sup, markup)
+
+    parts = re.split(r"(<[^>]+>)", markup)
+    out = []
+    for part in parts:
+        if part.startswith("<"):
+            out.append(part)
+            continue
+
+        def glued(match):
+            link = en_footnote_link(match.group(2), note_ids, fnref_ids_used)
+            if not link:
+                return match.group(0)
+            return match.group(1) + link
+
+        text = FOOTNOTE_GLUED_RE.sub(glued, part)
+
+        def spaced(match):
+            link = en_footnote_link(match.group(1), note_ids, fnref_ids_used)
+            if not link:
+                return match.group(0)
+            return " " + link + " "
+
+        text = FOOTNOTE_SPACED_RE.sub(spaced, text)
+        out.append(text)
+    return "".join(out)
 
 
 def parse_chapter_ejs(markup):
@@ -1006,6 +1101,8 @@ def build_ethique(css_href, js_href):
         chapters = []
         parts = []
         book_notes = []
+        book_note_ids = en_collect_book_note_ids(folder)
+        fnref_ids_used = set()
         for path in paths:
             markup = path.read_text(encoding="utf-8").strip()
             markup = en_strip_chapter_bekker_plage(markup)
@@ -1013,6 +1110,7 @@ def build_ethique(css_href, js_href):
                 markup, book_num, anchor_book, assigned_bekker_ids
             )
             markup, note_items = en_prepare_chapter_markup(markup)
+            markup = en_link_footnote_refs(markup, book_note_ids, fnref_ids_used)
             book_notes.extend(note_items)
             meta = parse_chapter_ejs(markup)
             if not meta:
@@ -1021,13 +1119,14 @@ def build_ethique(css_href, js_href):
             parts.append(
                 f'<section class="ethique-chapitre">\n{markup}\n</section>'
             )
+        ethique_texte = '<div class="ethique-texte">\n' + "\n".join(parts) + "\n</div>\n"
+        linked_notes = en_note_nums_linked_from_body(ethique_texte)
+        book_notes = en_ensure_note_backlinks(book_notes, linked_notes)
         page = f"ethique-livre-{book_num:02d}.html"
         body = (
             f"<h1>Livre {siglum}. {html.escape(name)}</h1>\n"
             + en_chapter_nav(chapters)
-            + '<div class="ethique-texte">\n'
-            + "\n".join(parts)
-            + "\n</div>\n"
+            + ethique_texte
             + en_book_notes_footer(book_notes)
         )
         books.append({

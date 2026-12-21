@@ -8,10 +8,20 @@
     return document.getElementById(id);
   }
 
+  function scrollInset(el) {
+    var margin = parseFloat(getComputedStyle(el).scrollMarginTop);
+    if (margin) return margin;
+    var root = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return root || 0;
+  }
+
   function destination(el) {
-    var box = el.closest("h1, h2, h3") || el;
-    var margin = parseFloat(getComputedStyle(box).scrollMarginTop) || 0;
-    return box.getBoundingClientRect().top + window.scrollY - margin;
+    var box = el;
+    var heading = el.closest("header.entete-chapitre, h1, h2, h3");
+    if (heading && !el.matches("a.bekker-page, a.renvoi-note, a.ref-bekker")) {
+      box = heading;
+    }
+    return box.getBoundingClientRect().top + window.scrollY - scrollInset(el);
   }
 
   function scrollToEl(el) {
@@ -31,6 +41,16 @@
       if (t < 1) requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+  }
+
+  function scrollToHash() {
+    var el = find(location.hash);
+    if (el) scrollToEl(el);
+  }
+
+  window.addEventListener("hashchange", scrollToHash);
+  if (location.hash) {
+    requestAnimationFrame(scrollToHash);
   }
 
   document.addEventListener("click", function (event) {

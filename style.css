@@ -1,6 +1,8 @@
 html {
   background: #181C20;
   --header-h: 1.6rem;
+  --anchor-offset: calc(var(--header-h) + 1rem);
+  scroll-padding-top: var(--anchor-offset);
 }
 body {
   max-width: 66ch;
@@ -213,7 +215,7 @@ a[href]:visited { color: #80AFC1; }
   text-decoration: none;
 }
 .article-list a:hover { color: #80AFC1; }
-h1, h2, h1 [id], h2 [id] { scroll-margin-top: calc(var(--header-h) + 0.35rem); }
+h1, h2, h1 [id], h2 [id] { scroll-margin-top: var(--anchor-offset); }
 a.to-top {
   position: fixed;
   right: 1.25rem;
@@ -253,7 +255,7 @@ a.to-top:hover { color: #80AFC1; }
   border-top: 0;
 }
 .entete-chapitre {
-  scroll-margin-top: calc(var(--header-h) + 0.35rem);
+  scroll-margin-top: var(--anchor-offset);
 }
 .entete-chapitre .numero-chapitre {
   margin: 0;
@@ -277,6 +279,7 @@ p.paragraphe {
 }
 a.bekker-page {
   text-decoration: none;
+  scroll-margin-top: var(--anchor-offset);
 }
 a.bekker-page:hover {
   text-decoration: underline;
@@ -284,7 +287,6 @@ a.bekker-page:hover {
 a.bekker-page:target {
   background: rgba(128, 175, 193, 0.18);
   border-radius: 0.15rem;
-  scroll-margin-top: 4rem;
 }
 a.ref-bekker {
   font-variant-numeric: tabular-nums;
@@ -311,9 +313,19 @@ a.ref-bekker:hover {
 }
 .notes-bas-de-page li {
   margin: 0.45rem 0;
+  scroll-margin-top: var(--anchor-offset);
+}
+.notes-bas-de-page li:target {
+  background: rgba(128, 175, 193, 0.12);
+  border-radius: 0.15rem;
 }
 .renvoi-note {
   text-decoration: none;
+  scroll-margin-top: var(--anchor-offset);
+}
+.renvoi-note:target sup {
+  background: rgba(128, 175, 193, 0.18);
+  border-radius: 0.15rem;
 }
 .renvoi-note sup {
   font-size: 0.72em;
