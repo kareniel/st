@@ -106,10 +106,12 @@ a[href]:visited { color: #80AFC1; }
   text-align: center;
 }
 .toc-heading u { text-decoration: none; }
+.toc-prologue,
 .toc-section,
 .toc-question,
 .toc-article,
 .toc-intro { margin: 0; line-height: 1.45; }
+.toc-prologue,
 .toc-section,
 .toc-question { font-weight: 600; }
 .toc-section { margin-top: 1.35rem; padding-top: 0.85rem; border-top: 1px solid #292F35; }

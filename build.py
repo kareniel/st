@@ -12,12 +12,18 @@ ST = ROOT / "st"
 OUT = ROOT / "dist"
 # Later parts stay listed here; only a page that exists is linked.
 PARTS = [
-    ("Ia", "Dieu", None),
+    ("Ia", "Dieu", "ia.html"),
     ("Ia-IIae", "La morale en général", "ia-iiae.html"),
     ("IIa-IIae", "La morale en particulier", "iia-iiae.html"),
     ("IIIa", "Le Christ", None),
     ("Supplément", "Les sacrements et les fins dernières", None),
 ]
+# Full book line on each part’s table-of-contents page (<h1 class="part-title">).
+PART_BOOK_TITLES = {
+    "ia.html": "PRIMA PARS — DIEU, LA TRINITÉ, LA CRÉATION",
+    "ia-iiae.html": "PRIMA SECUNDAE — LA MORALE EN GÉNÉRAL",
+    "iia-iiae.html": "SECUNDA SECUNDAE — LA MORALE EN PARTICULIER",
+}
 TOC_PAGE = "iia-iiae.html"
 ST_PAGE = "st.html"
 NE_PAGE = "ne.html"
@@ -57,6 +63,14 @@ def clean_word(markup):
     markup = re.sub(r'\s+class="Mso[^"]*"', "", markup)
     markup = re.sub(r'\s+target="[^"]*"', "", markup)
     markup = re.sub(r'<a\b[^>]*\bhref="e:[^"]*"[^>]*>\s*</a>', "", markup)
+    markup = re.sub(r"<st1:\w+\b[^>]*>(.*?)</st1:\w+>", r"\1", markup, flags=re.S | re.I)
+    markup = re.sub(r"</?w:\w+[^>]*>", "", markup, flags=re.I)
+    markup = re.sub(
+        r'\s+style="[^"]*"',
+        "",
+        markup,
+        flags=re.I,
+    )
 
     def center_paragraph(match):
         tag = match.group(0)
@@ -97,7 +111,7 @@ def clean_word(markup):
 
     def unwrap_bookmark(match):
         tag = match.group(1)
-        name = re.search(r'\bname="(_Toc530[^"]*)"', tag)
+        name = re.search(r'\bname="(_Toc(?:530|203|862|110877)[^"]*)"', tag)
         if name and "href=" not in tag:
             return match.group(2)
         return match.group(0)
@@ -137,6 +151,7 @@ def clean_word(markup):
     for tag in ("h1", "h2", "h3", "p"):
         markup = drop_empty(tag, markup)
 
+    markup = markup.replace("&nbsp;", " ")
     markup = re.sub(r"\n{3,}", "\n\n", markup)
     return markup.strip() + "\n"
 
@@ -171,7 +186,7 @@ def readable_anchors(markup, page):
         if not found:
             continue
         text = re.sub(r"<[^>]+>", "", inner)
-        text = re.sub(r"\s+", " ", html.unescape(text.replace("\xa0", " "))).strip()
+        text = re.sub(r"[\s\u00a0]+", " ", html.unescape(text.replace("\xa0", " "))).strip()
         article = re.match(r"Article\s+(\d+|UNIQUE)\b", text, re.I)
         if article:
             number = "1" if article.group(1).upper() == "UNIQUE" else str(int(article.group(1)))
@@ -231,7 +246,8 @@ def article_entries(markup):
         label = re.sub(r"\s+", " ", label).strip()
         text = re.sub(r"<[^>]+>", "", label)
         text = html.unescape(text.replace("\xa0", " "))
-        if not re.sub(r"\s+", " ", text).strip().lower().startswith("article"):
+        text = re.sub(r"[\s\u00a0]+", " ", text).strip()
+        if not text.lower().startswith("article"):
             continue
         anchor = re.search(r'\b(?:id|name)="([^"]+)"', inner)
         if anchor:
@@ -241,10 +257,11 @@ def article_entries(markup):
 
 def strip_article_number(label):
     """Drop a leading 'Article 12 – ' so the list number stands alone."""
+    stripped = re.sub(r"^(?:&nbsp;|[\s\u00a0])+", "", label)
     stripped = re.sub(
         r"^Article\s+(?:\d+|UNIQUE)\s*(?:&#821[01];|[–—-])\s*",
         "",
-        label,
+        stripped,
         count=1,
         flags=re.IGNORECASE,
     )
@@ -285,8 +302,60 @@ def apply_article_titles(toc_html, titles):
     )
 
 
+def consolidate_summa_headings(markup):
+    """One _Toc123 anchor per h1/h2; drop duplicate Word bookmarks."""
+    markup = re.sub(
+        r'(<h[12]\b[^>]*>)\s*<a\b[^>]*name="(_Toc123\d+)"[^>]*>\s*<a\b[^>]*name="_Toc[^"]*"[^>]*>',
+        lambda m: f'{m.group(1)}<a name="{m.group(2)}">',
+        markup,
+        flags=re.I,
+    )
+
+    def fix_heading(match):
+        level, inner = match.group(1), match.group(2)
+        toc = re.search(r'name="(_Toc123\d+)"', inner)
+        if not toc or inner.count('name="_Toc') < 2:
+            return match.group(0)
+        anchor = toc.group(1)
+        inner = re.sub(r'<a\b[^>]*name="_Toc[^"]*"[^>]*>\s*</a>\s*', "", inner, flags=re.I)
+        inner = re.sub(r'<a\b[^>]*name="_Toc123\d+"[^>]*>\s*</a>\s*', "", inner, flags=re.I)
+        for _ in range(6):
+            updated = re.sub(
+                r'<a\b[^>]*name="_Toc[^"]*"[^>]*>(.*?)</a>',
+                r"\1",
+                inner,
+                flags=re.S | re.I,
+            )
+            if updated == inner:
+                break
+            inner = updated
+        inner = re.sub(r"^[\s\u00a0]+", "", inner.strip())
+        return f'<h{level}><a name="{anchor}">{inner}</a></h{level}>'
+
+    return re.sub(r"<h([12])\b[^>]*>(.*?)</h\1>", fix_heading, markup, flags=re.S | re.I)
+
+
+def drop_duplicate_synopsis(markup):
+    if 'class="article-list"' not in markup:
+        return markup
+
+    def drop(match):
+        text = re.sub(r"<[^>]+>", " ", match.group(0))
+        text = re.sub(r"[\s\u00a0]+", " ", html.unescape(text)).strip()
+        if not re.search(r"\b1\.\s", text) or not re.search(r"\b2\.\s", text):
+            return match.group(0)
+        if len(re.findall(r"\b\d+\.\s", text)) < 2 or "Objections" in text:
+            return match.group(0)
+        return ""
+
+    return re.sub(r"<p\b[^>]*>.*?</p>", drop, markup, flags=re.S | re.I)
+
+
 def prepare(markup, real_anchors, anchor_to_page, section_to_page, anchor_names):
-    markup = rename_anchors(strip_word(markup), anchor_names)
+    markup = strip_word(markup)
+    markup = consolidate_summa_headings(markup)
+    markup = drop_duplicate_synopsis(markup)
+    markup = rename_anchors(markup, anchor_names)
     markup = rewrite_hrefs(
         add_anchor_ids(markup),
         real_anchors,
@@ -307,6 +376,8 @@ def classify_toc(paragraph):
         return "toc-question"
     if text.startswith("TABLE"):
         return "toc-heading"
+    if re.match(r"(?i)prologue\b", text):
+        return "toc-prologue"
     return "toc-section"
 
 
@@ -316,10 +387,21 @@ def split_page_number(paragraph):
         label = match.group(1)
         return f'<span class="toc-title">{label}</span></a>'
 
-    return re.sub(
+    cleaned = re.sub(
         r">([^<]*?)\s+(\d+)</a>",
         lambda m: ">" + repl(m),
         paragraph,
+        count=1,
+    )
+
+    def scrub_title(match):
+        title = re.sub(r"\s+_\s*$", "", match.group(1))
+        return f'><span class="toc-title">{title}</span></a>'
+
+    return re.sub(
+        r'><span class="toc-title">([^<]*)</span></a>',
+        scrub_title,
+        cleaned,
         count=1,
     )
 
@@ -427,6 +509,10 @@ def group_toc(parts, special=False):
                 return
 
     for part in parts:
+        if 'class="toc-prologue"' in part:
+            close_all()
+            blocks.append(part)
+            continue
         if 'class="toc-heading"' in part or 'class="toc-section"' in part:
             span = section_span(part) if special and 'class="toc-section"' in part else None
             frame = {
@@ -1423,7 +1509,7 @@ def build_summa_part(source, prefix, toc_page, part_title, css_href, js_href, ne
         paragraph = paragraph.replace("<p>", f'<p class="{kind}">', 1)
         if kind != "toc-heading":
             paragraph = split_page_number(paragraph)
-        if kind in ("toc-question", "toc-section"):
+        if kind in ("toc-question", "toc-section", "toc-prologue"):
             paragraph = re.sub(r'(href="[^"]+\.html)#[^"]*"', r'\1"', paragraph)
         toc_parts.append(paragraph)
     titles = {}
@@ -1450,8 +1536,13 @@ def build_summa_part(source, prefix, toc_page, part_title, css_href, js_href, ne
         f'<a href="{ST_PAGE}">Somme</a>'
         "</div></header>"
     )
+    toc_main = (
+        f'<h1 class="part-title">{html.escape(part_title)}</h1>\n'
+        if part_title
+        else ""
+    )
     (OUT / toc_page).write_text(
-        page_html(part_title, toc_top, "", toc_html, css_href, js_href),
+        page_html(part_title, toc_top, toc_main, toc_html, css_href, js_href),
         encoding="utf-8",
     )
 
@@ -1531,13 +1622,33 @@ def main():
     ne_linked, ne_total = build_ne(css_href, js_href)
     en_chapters = build_ethique(css_href, js_href)
     iia_pages, iia_linked, iia_total = build_summa_part(
-        ST / "iia-iiae", "iia-iiae-", TOC_PAGE, "IIa-IIae", css_href, js_href, nest_justice=True,
+        ST / "iia-iiae",
+        "iia-iiae-",
+        TOC_PAGE,
+        PART_BOOK_TITLES["iia-iiae.html"],
+        css_href,
+        js_href,
+        nest_justice=True,
+    )
+    ia_prim_pages, ia_prim_linked, ia_prim_total = build_summa_part(
+        ST / "ia",
+        "ia-",
+        "ia.html",
+        PART_BOOK_TITLES["ia.html"],
+        css_href,
+        js_href,
     )
     ia_pages, ia_linked, ia_total = build_summa_part(
-        ST / "ia-iiae", "ia-iiae-", "ia-iiae.html", "Ia-IIae", css_href, js_href,
+        ST / "ia-iiae",
+        "ia-iiae-",
+        "ia-iiae.html",
+        PART_BOOK_TITLES["ia-iiae.html"],
+        css_href,
+        js_href,
     )
-    print(f"pages: {iia_pages + ia_pages + 6 + len(NE_BOOKS) + len(NE_BOOKS)}")
+    print(f"pages: {iia_pages + ia_prim_pages + ia_pages + 6 + len(NE_BOOKS) + len(NE_BOOKS)}")
     print(f"iia-iiae toc links: {iia_linked}/{iia_total}")
+    print(f"ia toc links: {ia_prim_linked}/{ia_prim_total}")
     print(f"ia-iiae toc links: {ia_linked}/{ia_total}")
     print(f"ne toc links: {ne_linked}/{ne_total}")
     print(f"ethique chapters: {en_chapters}")
